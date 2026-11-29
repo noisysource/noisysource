@@ -1,16 +1,17 @@
-// MCP server for the Tasks kanban (apps/noisysource/tasks), for Claude Code.
+// MCP server for the Tasks kanban (apps/noisysource/tasks), for Claude Code and Atlas.
 //
-// It signs in as the coding agent's own Firebase Auth account
-// (claude-code@kidclub.pt, verified) and calls the kanban* callables
-// (firebase/noisysource/functions/src/tasks/callables.ts). That account can use
-// those callables and nothing else in the project: no Firestore rule knows it,
-// and the house callables refuse it. It can't delete cards or boards.
+// It signs in as the agent's own Firebase Auth account (claude-code@kidclub.pt
+// by default, or atlas@kidclub.pt with KANBAN_EMAIL) and calls the kanban*
+// callables (firebase/noisysource/functions/src/tasks/callables.ts). Neither
+// account can delete cards or boards, and neither can merge. Each tool says
+// whether it only reads (annotations.readOnlyHint), so a client like Atlas
+// asks Renato before every change and runs reads at once.
 //
 // Env:
 //   KANBAN_PROJECT   noisysource-prod (the real boards) or noisysource-dev
 //   KANBAN_PASSWORD  the account's password (keep it in your gitignored
 //                    .claude/settings.local.json or your shell, never in git)
-//   KANBAN_EMAIL     optional, default claude-code@kidclub.pt
+//   KANBAN_EMAIL     optional, default claude-code@kidclub.pt (Atlas: atlas@kidclub.pt)
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -50,6 +51,10 @@ const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'testing', 'done']
 const PRIORITIES = ['p0', 'p1', 'p2', 'p3'];
 const ASSIGNEES = ['renato', 'marisa', 'atlas', 'claude-code'];
 
+// What each tool does to the board, for the client (MCP tool annotations).
+const READ = { readOnlyHint: true, openWorldHint: false };
+const CHANGE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
 const cardFields = {
   title: { type: 'string', description: 'Short, imperative. At most 200 characters.' },
   description: { type: 'string', description: 'Markdown: context, acceptance criteria, notes.' },
@@ -85,37 +90,43 @@ const TOOLS = [
         includeDone: { type: 'boolean' },
       },
     },
+    annotations: READ,
   },
   {
     name: 'kanban_get',
     description: 'One card with its latest 50 activity entries (changes and comments).',
     inputSchema: { type: 'object', required: ['cardId'], properties: { cardId: { type: 'string' } } },
+    annotations: READ,
   },
   {
     name: 'kanban_create',
     description: 'Create a card at the bottom of its column. boardId and title are required; status defaults to backlog.',
     inputSchema: { type: 'object', required: ['boardId', 'title'], properties: { boardId: { type: 'string' }, ...cardFields } },
+    annotations: CHANGE,
   },
   {
     name: 'kanban_update',
     description:
-      'Change a card: only the fields given. Moving it (status or boardId) puts it at the bottom of the new column. Flow: take a card (assignee claude-code, status in_progress); open the PR and add it to links (status review); once the dev preview is deployed, write testPlan and move it to testing, assigned to renato. Renato merges from the board, which moves it to done.',
+      'Change a card: only the fields given. Moving it (status or boardId) puts it at the bottom of the new column. Flow: take a card (assignee: yourself, claude-code or atlas; status in_progress); open the PR and add it to links (status review); once the dev preview is deployed, write testPlan and move it to testing, assigned to renato. Renato merges from the board, which moves it to done.',
     inputSchema: {
       type: 'object',
       required: ['cardId'],
       properties: { cardId: { type: 'string' }, boardId: { type: 'string' }, ...cardFields },
     },
+    annotations: CHANGE,
   },
   {
     name: 'kanban_prs',
     description:
       'The pull requests linked to a card: state, base and head branch, conflicts, and every check run (the deploy jobs). Use it to see whether the dev preview deployed before moving a card to testing. Read only: merging is Renato\'s, from the board.',
     inputSchema: { type: 'object', required: ['cardId'], properties: { cardId: { type: 'string' } } },
+    annotations: READ,
   },
   {
     name: 'kanban_comment',
     description: 'Add a comment to a card: progress, a question for Renato, what was decided.',
     inputSchema: { type: 'object', required: ['cardId', 'text'], properties: { cardId: { type: 'string' }, text: { type: 'string' } } },
+    annotations: CHANGE,
   },
 ];
 
