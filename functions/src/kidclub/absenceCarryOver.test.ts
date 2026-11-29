@@ -3,6 +3,7 @@ import {
   absenceCreditCents, monthCreditCents, outstandingCarryOver, createCarryApplier, notionalFor, periodLabelPt,
   LedgerBill, LedgerLine, MonthEvents,
 } from "./absenceCarryOver";
+import { unappliedBySubscription } from "./absenceCarryOver";
 import { reconcileService } from "./reconciliation";
 
 // The worked example: study Mon/Fri, EUR 6/day, every week, so gross EUR 48 and
@@ -300,5 +301,17 @@ describe("a closure in a paid month carries to the next open bill", () => {
         }
       }
     }
+  });
+});
+
+describe("unappliedBySubscription: the note kept on a subscription", () => {
+  it("groups what no open bill took by subscription, oldest first, in euros", () => {
+    const got = unappliedBySubscription([
+      { subscriptionId: "s1", fromPeriod: "2026-12", cents: 2400, closure: true },
+      { subscriptionId: "s1", fromPeriod: "2026-11", cents: -500 },
+      { subscriptionId: "s2", fromPeriod: "2026-12", cents: 0 },
+    ]);
+    expect([...got.keys()]).toEqual(["s1"]);
+    expect(got.get("s1")).toEqual([{ fromPeriod: "2026-11", amount: -5 }, { fromPeriod: "2026-12", amount: 24, closure: true }]);
   });
 });

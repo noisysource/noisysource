@@ -12,7 +12,7 @@ import { retryInvoiceRefusal } from "./retryInvoiceLogic";
 import { eventLineId } from "./adhocEventLogic";
 import { isRecomputableBill } from "./repricedMonths";
 import { Closure, ClosurePart, closureLabelFor, isClosureAbsence, readClosures } from "./closureLogic";
-import { CLOSED_STATUSES, CarriedAbsenceCredit, CarryApplier, MonthEvents, LedgerBill, createCarryApplier, isServiceLine, outstandingCarryOver, periodLabelPt } from "./absenceCarryOver";
+import { CLOSED_STATUSES, CarriedAbsenceCredit, CarryApplier, MonthEvents, LedgerBill, createCarryApplier, isServiceLine, outstandingCarryOver, periodLabelPt, unappliedBySubscription } from "./absenceCarryOver";
 
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
@@ -1452,13 +1452,40 @@ function applyCarry(
   return { ...computed, lineItems: lines, total: Math.round(computed.total * 100 + deltaCents) / 100 };
 }
 
-function warnUnappliedCarry(familyId: string, carry: CarryApplier): void {
-  for (const u of carry.unapplied()) {
+// What no open bill can take stays on the subscription as `unappliedCredits` (Renato, 29/11: no
+// refund or credit note, but keep a note on the subscription), shown in Admin → Subscrições.
+// Rewritten on every recompute, like the carry ledger: a subscription whose amounts got
+// absorbed loses the note.
+async function noteUnappliedCarry(familyId: string, carry: CarryApplier): Promise<void> {
+  const unapplied = carry.unapplied();
+  for (const u of unapplied) {
     console.warn(
       `[billing] ${familyId}: absence ${u.cents > 0 ? "credit" : "charge"} of EUR ${(Math.abs(u.cents) / 100).toFixed(2)} `
       + `from ${u.fromPeriod} for subscription ${u.subscriptionId} has no open bill of that subscription to go on. `
-      + `Left unapplied: settle it by hand (refund / credit note) if it should stand.`,
+      + `Left unapplied and noted on the subscription.`,
     );
+  }
+  const bySub = unappliedBySubscription(unapplied);
+  try {
+    const [study, transport] = await Promise.all([
+      appCol("studyroom").where("familyId", "==", familyId).get(),
+      appCol("transportationSubscriptions").where("familyId", "==", familyId).get(),
+    ]);
+    const writes: Promise<unknown>[] = [];
+    for (const d of [...study.docs, ...transport.docs]) {
+      const notes = bySub.get(d.id);
+      const current = (d.data() as { unappliedCredits?: unknown } | undefined)?.unappliedCredits;
+      const had = Array.isArray(current) && current.length > 0;
+      if (notes) {
+        const same = JSON.stringify(current ?? null) === JSON.stringify(notes);
+        if (!same) writes.push(d.ref.update({ unappliedCredits: notes, unappliedCreditsAt: admin.firestore.FieldValue.serverTimestamp() }));
+      } else if (had) {
+        writes.push(d.ref.update({ unappliedCredits: admin.firestore.FieldValue.delete(), unappliedCreditsAt: admin.firestore.FieldValue.delete() }));
+      }
+    }
+    await Promise.all(writes);
+  } catch (err) {
+    console.error(`[billing] ${familyId}: couldn't note the unapplied credits on the subscriptions`, err);
   }
 }
 
@@ -1549,7 +1576,7 @@ export async function autoCreateBillingSchedule(familyId: string): Promise<void>
     }
   }
 
-  warnUnappliedCarry(familyId, carry);
+  await noteUnappliedCarry(familyId, carry);
   console.log(`Billing schedule for family ${familyId}: ${created} created, ${updated} updated, ${cancelled} cancelled`);
 }
 
@@ -1654,7 +1681,7 @@ export const backfillBillingSchedules = onCall(
             created++;
           }
         }
-        warnUnappliedCarry(group.familyId, carry);
+        await noteUnappliedCarry(group.familyId, carry);
       } catch (err) {
         console.error(`Backfill failed for family ${group.familyId}:`, err);
         failed++;

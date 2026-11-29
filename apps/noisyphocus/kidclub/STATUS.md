@@ -4,6 +4,15 @@
 
 **Last updated:** 2026-11-24 (the section just below: schedule edits and club closures, PR #175). The rest is as of 2026-11-18 (promotion note), 2026-11-17 (camp sections) and 2026-11-11 (everything else); those sections were not re-checked.
 
+
+## Closures and schedule edits: Renato's answers (2026-11-29, PR #175)
+1. The schedule-edit rule (elapsed days of open repriced months follow the new pattern; added days attended; date-only changes not) is **confirmed**.
+2. Closure credit (typed %, blank = real-days share; a subscription starting inside the closure gets the full %; 25 Dec credited when blank): **confirmed**.
+3. A closed, paid month with no later open bill of the subscription: **no refund or credit note**, but **kept as a note on the subscription** (`unappliedCredits`, written by every billing recompute; shown on the card in Admin → Subscrições as "Por aplicar").
+4. Removing a closure after a credited month was paid charges it back on the next bill: **keep**.
+5. A parent's absence inside a closure becomes a closure day, and returns if the closure is removed: **ok**.
+6. Saving a closure **does not notify families**.
+
 ## 📅 2026-11-24: day records follow a schedule edit + club-wide closures — PR #175 → `staging`, OPEN, not merged, not in prod
 
 Branch `agent/kidclub-closures`, worktree `.claude/worktrees/kidclub-closures`. Two changes Renato decided on

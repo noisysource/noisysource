@@ -253,3 +253,23 @@ export function periodLabelPt(period: string): string {
   const [y, m] = period.split("-").map(Number);
   return months[m - 1] ? `${months[m - 1]} ${y}` : period;
 }
+
+/** What's left on a subscription when no open bill could take it: kept on the subscription as a note (Renato, 29/11: no refund, but keep a note). */
+export interface UnappliedCredit {
+  /** yyyy-mm of the closed month it comes from. */
+  fromPeriod: string;
+  /** Euros. Positive = a credit the family is owed, negative = a charge back. */
+  amount: number;
+  closure?: boolean;
+}
+
+/** The unapplied amounts, by subscription, oldest month first. Pure. */
+export function unappliedBySubscription(list: readonly Outstanding[]): Map<string, UnappliedCredit[]> {
+  const out = new Map<string, UnappliedCredit[]>();
+  for (const u of [...list].sort((a, b) => a.fromPeriod.localeCompare(b.fromPeriod))) {
+    if (u.cents === 0) continue;
+    const entry: UnappliedCredit = { fromPeriod: u.fromPeriod, amount: u.cents / 100, ...(u.closure ? { closure: true } : {}) };
+    out.set(u.subscriptionId, [...(out.get(u.subscriptionId) ?? []), entry]);
+  }
+  return out;
+}

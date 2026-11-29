@@ -4,6 +4,8 @@ import { BillLine } from '../../../lib/billingLines';
 
 export interface SubItem {
   id: string;
+  /** What no open bill could take (the subscription ended or was cancelled): written by billing, a note only, never refunded. */
+  unappliedCredits?: { fromPeriod: string; amount: number; closure?: boolean }[];
   _type: 'study' | 'transport';
   childName: string;
   childId?: string;
