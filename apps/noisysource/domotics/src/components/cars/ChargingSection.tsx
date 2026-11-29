@@ -1,5 +1,5 @@
-import { BatteryFull, Gauge, Receipt, Zap } from 'lucide-react';
-import type { TeslaChargingResult } from '../../lib/firebase';
+import { BatteryFull, Car, Gauge, Receipt, Zap } from 'lucide-react';
+import type { TeslaChargingResult, TeslaRealDriving } from '../../lib/firebase';
 
 const card = 'rounded-2xl bg-zinc-900 border border-zinc-800';
 const eur = (v: number, digits = 2) => v.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -13,6 +13,9 @@ const monthName = (ym: string) => {
 
 interface Props {
   vin: string;
+  /** The car's battery % and Tesla's range for it, from the last reading. */
+  soc?: number;
+  ratedKm?: number;
   data: TeslaChargingResult | null;
   loading: boolean;
 }
@@ -23,7 +26,7 @@ interface Props {
  * charging (the Schuko) isn't in it yet, so consumption is only shown over
  * stretches Tesla can see, and says so.
  */
-export default function ChargingSection({ vin, data, loading }: Props) {
+export default function ChargingSection({ vin, soc, ratedKm, data, loading }: Props) {
   if (!data) {
     return loading ? <p className="text-sm text-zinc-500">A ler os carregamentos…</p> : null;
   }
@@ -36,6 +39,8 @@ export default function ChargingSection({ vin, data, loading }: Props) {
       {data.error && (
         <p className={`${card} p-4 text-sm text-amber-200`}>Histórico de carregamentos: {data.error}</p>
       )}
+
+      <RealDrivingCard driving={car?.driving ?? null} soc={soc} ratedKm={ratedKm} ratedFullKm={car?.fullRangeKm ?? null} />
 
       <div className="grid gap-4 md:grid-cols-3">
         <section className={`${card} p-5 flex flex-col gap-2`}>
@@ -73,6 +78,7 @@ export default function ChargingSection({ vin, data, loading }: Props) {
           {car?.fullRangeKm ? (
             <>
               <span className="text-3xl font-semibold text-zinc-50 tabular-nums">{car.fullRangeKm} km a 100%</span>
+              <span className="text-xs text-zinc-500">Pela Tesla (estimativa de homologação com a capacidade atual da bateria): mostra o desgaste, não o que faz na estrada.</span>
               <span className="text-sm text-zinc-400">
                 {car.capacityKwh ? `Capacidade estimada ~${car.capacityKwh} kWh (inclui perdas de carregamento).` : 'A capacidade (kWh) aparece com duas leituras durante um carregamento, com 5% ou mais entre elas.'}
               </span>
@@ -109,6 +115,28 @@ export default function ChargingSection({ vin, data, loading }: Props) {
         </section>
       )}
 
+      {car && car.drivingByMonth.length > 0 && (
+        <section className={`${card} p-5`}>
+          <h3 className="text-sm text-zinc-400 mb-2">Condução real por mês</h3>
+          <ul className="flex flex-col gap-1 text-sm">
+            <li className="flex gap-3 text-xs text-zinc-500">
+              <span className="flex-1">Mês</span>
+              <span className="w-20 text-right">Km</span>
+              <span className="w-24 text-right">A 100%</span>
+              <span className="hidden sm:inline w-20 text-right">Wh/km</span>
+            </li>
+            {car.drivingByMonth.slice(0, 12).map(m => (
+              <li key={m.month} className="flex gap-3 tabular-nums">
+                <span className="flex-1 min-w-0 truncate text-zinc-300">{monthName(m.month)}</span>
+                <span className="w-20 text-right text-zinc-400">{m.km.toLocaleString('pt-PT')}</span>
+                <span className="w-24 text-right text-zinc-100 font-medium">{m.fullKm} km</span>
+                <span className="hidden sm:inline w-20 text-right text-zinc-400">{m.whPerKm ?? '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {car && car.months.length > 1 && (
         <section className={`${card} p-5`}>
           <h3 className="text-sm text-zinc-400 mb-2">Por mês (Superchargers)</h3>
@@ -125,5 +153,45 @@ export default function ChargingSection({ vin, data, loading }: Props) {
         </section>
       )}
     </div>
+  );
+}
+
+/** The real range now: the battery % times the km per % the car actually did lately. */
+function RealDrivingCard({ driving, soc, ratedKm, ratedFullKm }: {
+  driving: TeslaRealDriving | null; soc?: number; ratedKm?: number; ratedFullKm: number | null;
+}) {
+  if (!driving) {
+    return (
+      <section className={`${card} p-5 flex flex-col gap-1`}>
+        <h3 className="text-sm text-zinc-400 flex items-center gap-1.5"><Car size={15} /> Autonomia real</h3>
+        <span className="text-sm text-zinc-400">
+          Aparece depois de uns 20 km de condução lida (o carro é lido de hora a hora quando está acordado, e sempre que abre Carros).
+        </span>
+      </section>
+    );
+  }
+  const nowKm = soc !== undefined ? Math.round(soc * driving.kmPerPct) : undefined;
+  const vsTesla = ratedFullKm ? Math.round((driving.fullKm / ratedFullKm) * 100) : undefined;
+  return (
+    <section className={`${card} p-5 flex flex-col gap-2`}>
+      <h3 className="text-sm text-zinc-400 flex items-center gap-1.5"><Car size={15} /> Autonomia real</h3>
+      {nowKm !== undefined ? (
+        <span className="text-3xl font-semibold text-zinc-50 tabular-nums">
+          ≈ {nowKm} km <span className="text-base font-normal text-zinc-400">com {soc}%</span>
+        </span>
+      ) : (
+        <span className="text-3xl font-semibold text-zinc-50 tabular-nums">{driving.fullKm} km a 100%</span>
+      )}
+      <span className="text-sm text-zinc-400">
+        {ratedKm !== undefined && nowKm !== undefined && `A Tesla diz ${Math.round(ratedKm)} km. `}
+        {nowKm !== undefined && `${driving.fullKm} km a 100% reais`}
+        {vsTesla !== undefined && ` (${vsTesla}% do que a Tesla indica)`}
+        {` · ${driving.kmPerPct.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} km por cada 1%`}
+        {driving.whPerKm !== undefined && ` · ${driving.whPerKm} Wh/km`}
+      </span>
+      <span className="text-xs text-zinc-500">
+        Pelo que o carro fez: {driving.km.toLocaleString('pt-PT')} km com {driving.socUsed}% de bateria, entre {day(driving.from)} e {day(driving.to)}. Inclui velocidade, frio e climatização.
+      </span>
+    </section>
   );
 }

@@ -89,6 +89,7 @@ export type NavSection =
   | 'personal_income'
   | 'client_contracts'
   | 'financial_calendar'
+  | 'support_documents'
   | 'taxes'
   | 'credits'
   | 'forecast'

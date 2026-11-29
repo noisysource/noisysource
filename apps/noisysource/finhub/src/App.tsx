@@ -22,6 +22,7 @@ import { PersonalIncomeView } from './components/PersonalIncomeView';
 import { ReconciliationView } from './components/ReconciliationView';
 import { ClientContractsView } from './components/ClientContractsView';
 import { FinancialCalendarView } from './components/FinancialCalendarView';
+import { SupportDocumentsView } from './components/SupportDocumentsView';
 import { TaxesView } from './components/TaxesView';
 import { ToastContainer } from './components/ToastContainer';
 import type { NavSection } from './types/finance';
@@ -175,6 +176,7 @@ function CockpitRouter() {
           onCloseCreateModal={() => setTripModalOpen(false)}
         />
       )}
+      {activeSection === 'support_documents' && <SupportDocumentsView />}
       {activeSection === 'taxes' && (
         <TaxesView
           settingsModalOpen={taxSettingsModalOpen}

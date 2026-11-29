@@ -17,6 +17,7 @@ import {
   X,
   Handshake,
   CalendarRange,
+  FileSearch,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTreasury } from '../contexts/TreasuryContext';
@@ -37,6 +38,7 @@ const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: React.ComponentTyp
   { id: 'personal_income', label: 'Personal Income', icon: Briefcase },
   { id: 'client_contracts', label: 'Client Contracts', icon: Handshake },
   { id: 'financial_calendar', label: 'Financial Calendar', icon: CalendarRange },
+  { id: 'support_documents', label: 'Support Documents', icon: FileSearch },
   { id: 'taxes', label: 'Taxes (IVA · IRS · IRC)', icon: Calculator },
   { id: 'credits', label: 'Credits & Loans', icon: Landmark },
   { id: 'forecast', label: '12-Month Forecast', icon: TrendingUp },

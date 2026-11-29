@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { useSupportDocuments } from '../lib/supportDocuments';
+import { needsSupport } from '../utils/supportDocuments';
 import { ArrowRight, Download, ExternalLink, Plus, Search, Trash2, X } from 'lucide-react';
 import { useTreasury } from '../contexts/TreasuryContext';
 import type { NavSection, TransactionType } from '../types/finance';
@@ -36,6 +38,7 @@ export function EntitiesLedgerView({
     recordVoucherFirstExpense,
     deleteTransaction,
   } = useTreasury();
+  const { supportDocs } = useSupportDocuments();
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
@@ -249,6 +252,7 @@ export function EntitiesLedgerView({
                   const driveUrl = tx.driveWebViewLink || linkedDoc?.driveWebViewLink || '';
                   const driveFolder = tx.driveFolderPath || linkedDoc?.driveFolderPath || '';
                   const invRef = tx.invoiceNumber || linkedDoc?.invoiceNumber || '';
+                  const supportFound = supportDocs.find((d) => d.transactionId === tx.id && d.status === 'found' && d.driveWebViewLink);
 
                   return (
                     <tr key={tx.id} className="hover:bg-slate-800/40">
@@ -289,6 +293,13 @@ export function EntitiesLedgerView({
                           </div>
                         ) : invRef ? (
                           <span className="font-mono text-slate-300">{invRef}</span>
+                        ) : supportFound ? (
+                          <a href={supportFound.driveWebViewLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-medium whitespace-nowrap">
+                            <ExternalLink className="w-3 h-3" />
+                            <span>{supportFound.fileName || 'Document'}</span>
+                          </a>
+                        ) : needsSupport(tx) ? (
+                          <span title="Income or expense with no document: undocumented for taxes" className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-300 font-medium whitespace-nowrap">No support document</span>
                         ) : (
                           <span className="text-slate-600">—</span>
                         )}

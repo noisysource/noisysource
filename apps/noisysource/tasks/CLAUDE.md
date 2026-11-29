@@ -12,7 +12,7 @@ any added in the app) plus **All systems**, the roadmap. The roadmap shows the c
 | Who | How | Can |
 |---|---|---|
 | Renato | this app, Google sign-in as `admin@noisysource.com` | everything, straight to Firestore (rules) |
-| Atlas | callables `kanbanList/Get/Create/Update/Comment/Prs`, signed in as `atlas@kidclub.pt` | read, create, edit, move, comment, read PRs; no delete, no merge |
+| Atlas | `mcp/kanban` (since 2026-11-29, `KANBAN_EMAIL=atlas@kidclub.pt`; before, the callables directly), signed in as `atlas@kidclub.pt` | read, create, edit, move, comment, read PRs; no delete, no merge; every change after Renato's OK |
 | Claude Code | `mcp/kanban` (tools `kanban_*`), signed in as `claude-code@kidclub.pt` | same as Atlas |
 
 ## The flow, and testing

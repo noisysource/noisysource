@@ -4,6 +4,13 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## In progress (2026-11-29): support documents (branch `agent/finhub-support-docs`)
+- Every income/expense bank movement needs a document; one without shows **No support document** in the ledger and counts as undocumented (Support Documents page, with totals). Transfers, loan payments and payroll don't need one.
+- `supportDocuments` collection: the accountant's requested movements, found (Drive link, required) or missing. Atlas proposes `supportDocs` + `supportRequest` on an import; "Record these" writes them and links the matching bank movement (same amount, ±5 days, the company's). On the page he can paste a Drive link for a missing one.
+- Financial calendar: projected items say "projected, no document".
+- Rules tests added, **not run here**: run `pnpm test:rules:finhub`.
+- Atlas side: `finhub_support_documents` (Atlas #415: finds, copies into Drive's "Support documents/YEAR/MONTH" on one OK, sends) and the "Find support documents" skill.
+
 ## In progress (2026-11-29): the whole year in the calendars (branch `agent/finhub-year-calendar`)
 - Financial calendar opens on "This year" (1 Jan to 31 Dec, the past included); the forward windows stay.
 - The balance starts from the accounts' `balance` on their `lastReconciledDate` (the opening balance Atlas set up, until the statements come in) and runs through every movement after it, including those before the window: the header shows that figure and date, today's balance and the year end.
