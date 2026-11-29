@@ -205,6 +205,13 @@ async function expect(outcome, label, fn) {
   await expect('denied', 'owner enters a day off with an odd source', () => setDoc(doc(owner, `${BOOK}/daysOff/x1`), { ...dayOff, source: 'google' }));
   await expect('denied', 'Atlas writes a day off (FinHub is their master)', () => setDoc(doc(atlas, `${BOOK}/daysOff/x2`), dayOff));
   await expect('denied', 'Atlas deletes a day off', () => deleteDoc(doc(atlas, `${BOOK}/daysOff/manual_2026-08-10_vacation`)));
+  const support = { userId: 'noisysource-group', entityId: '', date: '2026-03-04', amount: -49, description: 'Figma', status: 'found', fileName: 'figma.pdf', driveFileId: 'abc123', driveWebViewLink: 'https://drive.google.com/file/d/abc123/view', foundIn: 'gmail:personal', requestFrom: 'accountant', requestSubject: 'Documentos em falta', requestedAt: '2026-04-10', transactionId: '', notes: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  await expect('allowed', 'owner records a found support document', () => setDoc(doc(owner, `${BOOK}/supportDocuments/s1`), support));
+  await expect('allowed', 'owner records a missing one', () => setDoc(doc(owner, `${BOOK}/supportDocuments/s2`), { ...support, status: 'missing', fileName: '', driveFileId: '', driveWebViewLink: '', foundIn: '' }));
+  await expect('denied', 'a found one needs its link', () => setDoc(doc(owner, `${BOOK}/supportDocuments/s3`), { ...support, driveWebViewLink: '' }));
+  await expect('denied', 'the link is a Google Drive link', () => setDoc(doc(owner, `${BOOK}/supportDocuments/s4`), { ...support, driveWebViewLink: 'https://evil.example/x' }));
+  await expect('denied', 'Atlas writes a support document (he proposes; the keeper records)', () => setDoc(doc(atlas, `${BOOK}/supportDocuments/s5`), support));
+  await expect('allowed', 'Atlas reads a support document', () => getDoc(doc(atlas, `${BOOK}/supportDocuments/s1`)));
 
   // Trips (FinHub's financial calendar).
   const trip = { userId: 'noisysource-group', entityId: 'ent-noisysource', title: 'Brussels', destination: 'BE', startDate: '2026-09-14', endDate: '2026-09-17', traveller: 'Renato Lopes', status: 'booked', perDiemDaily: 175.42, perDiemDays: 4, costs: [{ kind: 'flight', label: 'TAP', amount: 320 }], notes: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
@@ -218,6 +225,8 @@ async function expect(outcome, label, fn) {
   await expect('denied', 'Atlas proposes client contracts as something else', () => setDoc(doc(atlas, `${IMPORT}-cc2`), { ...atlasImport(), clientContracts: 'malt' }));
   await expect('allowed', 'Atlas proposes days worked', () => setDoc(doc(atlas, `${IMPORT}-dw`), { ...atlasImport(), daysWorked: [{ contractId: 'cc1', reference: '30557', clientName: 'Malt', month: '2026-11', days: 4, mode: 'add' }] }));
   await expect('allowed', 'Atlas proposes days off and a trip', () => setDoc(doc(atlas, `${IMPORT}-cal`), { ...atlasImport(), daysOff: [{ from: '2026-12-22', to: '2027-01-02', kind: 'vacation', label: 'Christmas' }], trips: [{ title: 'Brussels', startDate: '2026-12-09', endDate: '2026-12-11', entityHint: 'Noisy Source' }] }));
+  await expect('allowed', 'Atlas proposes support documents', () => setDoc(doc(atlas, `${IMPORT}-sup`), { ...atlasImport(), supportRequest: { from: 'accountant', subject: 'Documentos em falta', receivedAt: '2026-04-10' }, supportDocs: [{ date: '2026-03-04', amount: -49, description: 'Figma', status: 'missing' }] }));
+  await expect('denied', 'Atlas proposes support documents as something else', () => setDoc(doc(atlas, `${IMPORT}-sup2`), { ...atlasImport(), supportDocs: 'figma' }));
   await expect('denied', 'Atlas proposes trips as something else', () => setDoc(doc(atlas, `${IMPORT}-cal2`), { ...atlasImport(), trips: 'Brussels' }));
   await expect('denied', 'Atlas proposes days worked as something else', () => setDoc(doc(atlas, `${IMPORT}-dw2`), { ...atlasImport(), daysWorked: 4 }));
 
