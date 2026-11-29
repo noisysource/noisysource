@@ -1,9 +1,19 @@
 # kanban MCP server
 
-Lets Claude Code read and work the Tasks kanban (`apps/noisysource/tasks`): tools
+Lets Claude Code and Atlas read and work the Tasks kanban (`apps/noisysource/tasks`): tools
 `kanban_list`, `kanban_get`, `kanban_create`, `kanban_update`, `kanban_comment`, `kanban_prs`. It signs
-in as `claude-code@kidclub.pt` and calls the kanban callables; that account can do nothing
-else in the project, and can't delete cards or boards.
+in as the agent's own account (`claude-code@kidclub.pt` by default, `atlas@kidclub.pt` for
+Atlas) and calls the kanban callables; neither account can delete cards or boards, or merge.
+
+| Tool | | |
+|---|---|---|
+| `kanban_list`, `kanban_get`, `kanban_prs` | read | marked `readOnlyHint: true` |
+| `kanban_create`, `kanban_update`, `kanban_comment` | **change** | marked `readOnlyHint: false`: Atlas asks Renato before each |
+
+## Atlas
+Atlas starts this server itself (stdio) when `KANBAN_MCP` in its Tools page points at
+`<repo>/mcp/kanban/index.js`, signed in with the Atlas login it already keeps
+(`KANBAN_EMAIL=atlas@kidclub.pt`, `KANBAN_PROJECT=noisysource-prod`). Only `npm install` here is needed.
 
 ## Set up (once per machine)
 1. Create the account (asks for the password, writes it nowhere):

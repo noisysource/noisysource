@@ -6,6 +6,10 @@
 //
 // Atlas is trusted to write here, but not to be right: every draft is
 // coerced to its type and bounded before it reaches the workbench.
+import type { CommittedSnapshot } from '../utils/committed';
+import type { ClientContract, DaysWorked } from '../utils/clientContracts';
+import type { DaysOffDraft, TripDraft } from '../utils/financialCalendar';
+import type { SupportDraft, SupportRequest } from '../utils/supportDocuments';
 import {
   collection,
   doc,
@@ -19,7 +23,9 @@ import {
 import { db, FINHUB_BOOK_ID } from '../firebase';
 import { isMonthKey, MAX_CONTRACT_VERSIONS } from '../utils/contractVersions';
 import type {
+  AccountType,
   BillingFrequency,
+  EntityType,
   ContractTerms,
   ContractVersion,
   ContractPaySchedule,
@@ -70,7 +76,43 @@ export interface AtlasImport {
   contracts: SuggestedContractDraft[];
   subscriptions: SuggestedSubscriptionDraft[];
   facilities: SuggestedFacilityDraft[];
+  /** The book's setup an agent proposes from the documents: entities, accounts, loans. */
+  setup: AtlasSetup;
+  /** Client contracts (the Malt orders) an agent read from the contracts folder. */
+  clientContracts: AtlasClientContract[];
+  /** Days worked on a client contract ("this week I worked 4 days"), from Atlas. */
+  daysWorked: DaysWorked[];
+  /** Plans for the financial calendar ("I'm off 22 Dec to 2 Jan", "a trip to Brussels"), from Atlas. */
+  daysOff: DaysOffDraft[];
+  trips: TripDraft[];
+  /** What Atlas found for the movements the accountant asked about, and the request itself. */
+  supportDocs: SupportDraft[];
+  supportRequest: SupportRequest;
+  /** Which agent proposed it. */
+  createdBy: 'atlas' | 'claude-code';
   createdAtMs: number;
+}
+
+/** A client contract as an agent proposes it: FinHub's fields, the entity by name. */
+export type AtlasClientContract = Omit<ClientContract, 'id' | 'userId' | 'entityId'> & { entityHint: string };
+
+/** Entities, accounts and loans to create, matched by name (entities by entityKey). Never bank account numbers. */
+export interface AtlasSetup {
+  entities: { name: string; entityType: EntityType; registrationCode: string }[];
+  accounts: { entityName: string; name: string; institution: string; accountType: AccountType; balance: number; balanceDate: string }[];
+  loans: {
+    entityName: string;
+    accountName: string;
+    name: string;
+    lender: string;
+    facilityType: FacilityType;
+    principalOrLimit: number;
+    currentBalance: number;
+    apr: number;
+    monthlyPayment: number;
+    dueDay: number;
+    maturityDate: string;
+  }[];
 }
 
 type O = Record<string, unknown>;
@@ -239,6 +281,144 @@ const millis = (v: unknown): number => {
 };
 
 /** One import as the app may use it, whatever Atlas wrote. */
+const ACCOUNT_TYPES: readonly AccountType[] = ['checking', 'savings', 'treasury', 'cash', 'meal_voucher', 'child_voucher'];
+const DATE = /^20\d\d-\d\d-\d\d$/;
+
+export const setupOf = (raw: unknown): AtlasSetup => {
+  const d = obj(raw);
+  return {
+    entities: list(d.entities, 10).map((v) => {
+      const e = obj(v);
+      const entityType: EntityType = e.entityType === 'personal' ? 'personal' : 'company';
+      return { name: str(e.name, 100), entityType, registrationCode: str(e.registrationCode, 20).replace(/[^0-9A-Za-z]/g, '') };
+    }).filter((e) => e.name),
+    accounts: list(d.accounts, 20).map((v) => {
+      const a = obj(v);
+      const date = str(a.balanceDate, 10);
+      return {
+        entityName: str(a.entityName, 100),
+        name: str(a.name, 100),
+        institution: str(a.institution, 100),
+        accountType: oneOf(ACCOUNT_TYPES, a.accountType, 'checking'),
+        balance: num(a.balance),
+        balanceDate: DATE.test(date) ? date : '',
+      };
+    }).filter((a) => a.name && a.entityName),
+    loans: list(d.loans, 20).map((v) => {
+      const l = obj(v);
+      const date = str(l.maturityDate, 10);
+      return {
+        entityName: str(l.entityName, 100),
+        accountName: str(l.accountName, 100),
+        name: str(l.name, 100),
+        lender: str(l.lender, 100),
+        facilityType: oneOf(FACILITY_TYPES, l.facilityType, 'term_loan'),
+        principalOrLimit: num(l.principalOrLimit),
+        currentBalance: num(l.currentBalance),
+        apr: Math.min(100, num(l.apr)),
+        monthlyPayment: num(l.monthlyPayment),
+        dueDay: Math.min(28, Math.max(1, Math.round(num(l.dueDay)) || 1)),
+        maturityDate: DATE.test(date) ? date : '',
+      };
+    }).filter((l) => l.name && l.entityName),
+  };
+};
+
+export const clientContractsOf = (raw: unknown): AtlasClientContract[] =>
+  list(raw, 20)
+    .map((v) => {
+      const c = obj(v);
+      const start = str(c.startDate, 10);
+      const end = str(c.endDate, 10);
+      return {
+        entityHint: str(c.entityHint, 100),
+        clientName: str(c.clientName, 100),
+        reference: str(c.reference, 100),
+        startDate: DATE.test(start) ? start : '',
+        endDate: DATE.test(end) ? end : '',
+        daysAllowed: Math.min(2000, Math.max(0, num(c.daysAllowed))),
+        dailyRate: Math.min(100000, Math.max(0, num(c.dailyRate))),
+        vatRate: Math.min(23, Math.max(0, num(c.vatRate))),
+        paymentTermsDays: Math.min(365, Math.max(0, Math.round(num(c.paymentTermsDays)))),
+        warnMonths: Math.min(24, Math.max(0, Math.round(num(c.warnMonths)) || 3)),
+        amendments: [],
+        active: c.active !== false,
+        notes: str(c.notes, 1000),
+      };
+    })
+    .filter((c) => c.clientName && c.startDate && c.endDate && c.endDate >= c.startDate && c.daysAllowed > 0 && c.dailyRate > 0);
+
+export const daysWorkedOf = (raw: unknown): DaysWorked[] =>
+  list(raw, 60)
+    .map((v) => {
+      const x = obj(v);
+      const days = num(x.days);
+      return {
+        contractId: str(x.contractId, 100),
+        reference: str(x.reference, 100),
+        clientName: str(x.clientName, 100),
+        month: str(x.month, 7),
+        days: Math.round(Math.min(31, Math.max(0, days)) * 2) / 2,
+        mode: x.mode === 'set' ? ('set' as const) : ('add' as const),
+      };
+    })
+    .filter((d) => (d.contractId || d.reference) && /^20\d{2}-(0[1-9]|1[0-2])$/.test(d.month));
+
+const DAY = /^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const DAY_OFF_KINDS = ['vacation', 'day_off', 'client_closure', 'public_holiday'] as const;
+
+export const daysOffOf = (raw: unknown): DaysOffDraft[] =>
+  list(raw, 20)
+    .map((v) => {
+      const x = obj(v);
+      const kind = DAY_OFF_KINDS.find((k) => k === x.kind) ?? 'day_off';
+      return { from: str(x.from, 10), to: str(x.to, 10) || str(x.from, 10), kind, label: str(x.label, 120) };
+    })
+    .filter((d) => DAY.test(d.from) && DAY.test(d.to));
+
+export const tripsOf = (raw: unknown): TripDraft[] =>
+  list(raw, 20)
+    .map((v) => {
+      const x = obj(v);
+      return {
+        title: str(x.title, 120),
+        destination: str(x.destination, 120),
+        startDate: str(x.startDate, 10),
+        endDate: str(x.endDate, 10) || str(x.startDate, 10),
+        traveller: str(x.traveller, 120),
+        entityHint: str(x.entityHint, 120),
+        perDiemDaily: Math.min(10000, Math.max(0, num(x.perDiemDaily))),
+        perDiemDays: Math.min(366, Math.max(0, Math.round(num(x.perDiemDays)))),
+      };
+    })
+    .filter((t) => t.title && DAY.test(t.startDate) && DAY.test(t.endDate));
+
+export const supportDocsOf = (raw: unknown): SupportDraft[] =>
+  list(raw, 100)
+    .map((v) => {
+      const x = obj(v);
+      const link = str(x.driveWebViewLink, 500);
+      return {
+        date: str(x.date, 10),
+        amount: Math.round(num(x.amount) * 100) / 100,
+        description: str(x.description, 200),
+        entityHint: str(x.entityHint, 120),
+        status: x.status === 'found' && /^https:\/\/(drive|docs)\.google\.com\//.test(link) ? ('found' as const) : ('missing' as const),
+        fileName: str(x.fileName, 200),
+        driveFileId: str(x.driveFileId, 200),
+        driveWebViewLink: /^https:\/\/(drive|docs)\.google\.com\//.test(link) ? link : '',
+        foundIn: str(x.foundIn, 60),
+        notes: str(x.notes, 500),
+      };
+    })
+    .filter((d) => DAY.test(d.date) && d.amount !== 0);
+
+export const supportRequestOf = (raw: unknown): SupportRequest => {
+  const x = obj(raw);
+  const at = str(x.receivedAt, 10);
+  return { from: str(x.from, 200), subject: str(x.subject, 200), receivedAt: DAY.test(at) ? at : '' };
+};
+
 export const atlasImportOf = (id: string, raw: unknown): AtlasImport => {
   const d = obj(raw);
   return {
@@ -252,6 +432,14 @@ export const atlasImportOf = (id: string, raw: unknown): AtlasImport => {
     contracts: list(d.contracts, 20).map(contractOf),
     subscriptions: list(d.subscriptions, 200).map(subscriptionOf),
     facilities: list(d.facilities, 20).map(facilityOf),
+    setup: setupOf(d.setup),
+    clientContracts: clientContractsOf(d.clientContracts),
+    daysWorked: daysWorkedOf(d.daysWorked),
+    daysOff: daysOffOf(d.daysOff),
+    trips: tripsOf(d.trips),
+    supportDocs: supportDocsOf(d.supportDocs),
+    supportRequest: supportRequestOf(d.supportRequest),
+    createdBy: d.createdBy === 'claude-code' ? 'claude-code' : 'atlas',
     createdAtMs: millis(d.createdAt),
   };
 };
@@ -274,24 +462,31 @@ export const watchPendingAtlasImports = (
     onError
   );
 
-/** He committed it in the workbench, or set it aside. */
-export const decideAtlasImport = (id: string, status: 'applied' | 'dismissed') =>
-  updateDoc(doc(db, COLLECTION, id), { status, decidedAt: serverTimestamp() });
+/**
+ * He committed it in the workbench, or set it aside. On commit, what he actually committed
+ * (`committedOf`, utils/committed.ts) is kept beside Atlas's proposal, so Atlas can learn
+ * from his corrections.
+ */
+export const decideAtlasImport = (id: string, status: 'applied' | 'dismissed', committed?: CommittedSnapshot) =>
+  updateDoc(doc(db, COLLECTION, id), { status, decidedAt: serverTimestamp(), ...(status === 'applied' && committed ? { committed } : {}) });
 
 /** The entity an import is for: by name, as Atlas named it. */
-export const entityForHint = <E extends { id: string; name: string }>(hint: string, entities: E[]): E | undefined => {
-  const h = hint.trim().toLowerCase();
-  if (!h) return undefined;
-  return (
-    entities.find((e) => e.name.trim().toLowerCase() === h) ??
-    entities.find((e) => e.name.toLowerCase().includes(h) || h.includes(e.name.toLowerCase()))
-  );
-};
+export { entityForHint, entityKey } from '../utils/entityMatch';
 
 /** What an import holds, in a line. */
 export const countsOf = (i: AtlasImport): string => {
   const lines = i.statements.reduce((n, s) => n + s.lines.length, 0);
+  const days = i.daysWorked.reduce((n, d) => n + d.days, 0);
+  const found = i.supportDocs.filter((s) => s.status === 'found').length;
   const parts = [
+    i.supportDocs.length > 0 ? `${found} of ${i.supportDocs.length} support document${i.supportDocs.length === 1 ? '' : 's'} found` : '',
+    i.daysOff.length > 0 ? `${i.daysOff.length} day${i.daysOff.length === 1 ? '' : 's'}-off span${i.daysOff.length === 1 ? '' : 's'}` : '',
+    i.trips.length > 0 ? `${i.trips.length} trip${i.trips.length === 1 ? '' : 's'}` : '',
+    i.daysWorked.length > 0 ? `${days} day${days === 1 ? '' : 's'} worked` : '',
+    i.clientContracts.length > 0 ? `${i.clientContracts.length} client contract${i.clientContracts.length === 1 ? '' : 's'}` : '',
+    i.setup.entities.length > 0 ? `${i.setup.entities.length} entit${i.setup.entities.length === 1 ? 'y' : 'ies'}` : '',
+    i.setup.accounts.length > 0 ? `${i.setup.accounts.length} account${i.setup.accounts.length === 1 ? '' : 's'}` : '',
+    i.setup.loans.length > 0 ? `${i.setup.loans.length} loan${i.setup.loans.length === 1 ? '' : 's'}` : '',
     i.statements.length > 0 ? `${i.statements.length} statement${i.statements.length === 1 ? '' : 's'} (${lines} lines)` : '',
     i.payslips.length > 0 ? `${i.payslips.length} payslip${i.payslips.length === 1 ? '' : 's'}` : '',
     i.contracts.length > 0 ? `${i.contracts.length} contract${i.contracts.length === 1 ? '' : 's'}` : '',

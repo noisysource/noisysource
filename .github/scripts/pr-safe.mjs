@@ -51,7 +51,10 @@ if (isMain) {
   } else if (command === 'functions' && file) {
     const mod = await import(pathToFileURL(file).href);
     // A CommonJS build comes in as `default`, with its exports on it.
-    const names = Object.keys(mod.default && typeof mod.default === 'object' ? mod.default : mod).filter((k) => k !== 'default' && k !== '__esModule');
+    const exported = mod.default && typeof mod.default === 'object' ? mod.default : mod;
+    // A function switched off for this project is exported as undefined (billingCutoff
+    // outside kidclub-dev): asking for it by name fails the deploy ("No function matches").
+    const names = Object.keys(exported).filter((k) => k !== 'default' && k !== '__esModule' && exported[k] !== undefined);
     process.stdout.write(functionsOnly(names, codebase));
   } else {
     process.stderr.write('usage: pr-safe.mjs terraform <plan.json> | functions <lib/index.js> [codebase]\n');

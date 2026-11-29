@@ -20,6 +20,9 @@ import { OverviewView } from './components/OverviewView';
 import { PayslipCalendarView } from './components/PayslipCalendarView';
 import { PersonalIncomeView } from './components/PersonalIncomeView';
 import { ReconciliationView } from './components/ReconciliationView';
+import { ClientContractsView } from './components/ClientContractsView';
+import { FinancialCalendarView } from './components/FinancialCalendarView';
+import { SupportDocumentsView } from './components/SupportDocumentsView';
 import { TaxesView } from './components/TaxesView';
 import { ToastContainer } from './components/ToastContainer';
 import type { NavSection } from './types/finance';
@@ -31,6 +34,8 @@ function CockpitRouter() {
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [expenseSubModalOpen, setExpenseSubModalOpen] = useState(false);
+  const [clientContractModalOpen, setClientContractModalOpen] = useState(false);
+  const [tripModalOpen, setTripModalOpen] = useState(false);
   const [personalIncomeModalOpen, setPersonalIncomeModalOpen] = useState(false);
   const [taxSettingsModalOpen, setTaxSettingsModalOpen] = useState(false);
   const [creditModalOpen, setCreditModalOpen] = useState(false);
@@ -77,6 +82,10 @@ function CockpitRouter() {
       ? 'Add Subscription'
       : activeSection === 'personal_income'
       ? 'Add Job / Income'
+      : activeSection === 'client_contracts'
+      ? 'Add Client Contract'
+      : activeSection === 'financial_calendar'
+      ? 'Plan a Trip'
       : activeSection === 'taxes'
       ? 'Tax Parameters'
       : activeSection === 'credits'
@@ -98,6 +107,10 @@ function CockpitRouter() {
       setExpenseSubModalOpen(true);
     } else if (activeSection === 'personal_income') {
       setPersonalIncomeModalOpen(true);
+    } else if (activeSection === 'client_contracts') {
+      setClientContractModalOpen(true);
+    } else if (activeSection === 'financial_calendar') {
+      setTripModalOpen(true);
     } else if (activeSection === 'taxes') {
       setTaxSettingsModalOpen(true);
     } else if (activeSection === 'credits') {
@@ -149,6 +162,21 @@ function CockpitRouter() {
           onNavigate={navigateTo}
         />
       )}
+      {activeSection === 'client_contracts' && (
+        <ClientContractsView
+          createModalOpen={clientContractModalOpen}
+          onOpenCreateModal={() => setClientContractModalOpen(true)}
+          onCloseCreateModal={() => setClientContractModalOpen(false)}
+        />
+      )}
+      {activeSection === 'financial_calendar' && (
+        <FinancialCalendarView
+          createModalOpen={tripModalOpen}
+          onOpenCreateModal={() => setTripModalOpen(true)}
+          onCloseCreateModal={() => setTripModalOpen(false)}
+        />
+      )}
+      {activeSection === 'support_documents' && <SupportDocumentsView />}
       {activeSection === 'taxes' && (
         <TaxesView
           settingsModalOpen={taxSettingsModalOpen}

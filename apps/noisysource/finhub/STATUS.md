@@ -2,9 +2,91 @@
 
 > Read this first when you start a session on this app. Update it before you sign off, even mid-task.
 
-**Last updated:** 2026-11-24 (contract versions; rules path fix; dev only)
+**Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
-## In progress (2026-11-24)
+## 2026-11-29, evening: calendar without the scrolling; one company picker; "Income"
+- The calendar shows the year as 12 month tiles (net and end balance, in/out bars); the picked month (this month by default) shows in full below, with ‹ › to move. The kind switches and the totals sit in one compact bar.
+- The calendar follows the company picked in the top bar (its own picker is gone).
+- "Personal Income" is "Income" (the page, the totals, the form). Its form still offers the personal entities only: the IRS estimate is built from that list.
+
+## In progress (2026-11-29, morning): calendar by month, breakdowns (branch `agent/finhub-calendar-months`)
+- Financial calendar grouped in **month cards** (`calendarMonths`, utils/financialCalendar.ts): header with in, out, the balance at the month's end, an in/out bar, money by kind and the net, and how many items are still projected. This month opens by default (every month for the windows ahead); Expand all / Collapse all.
+- **Summed lines open into their breakdown** (`CalendarItem.parts`): Social Security per person (withheld and employer), IRS withheld per person, meal cards per person; a stored payslip's taxes split into withheld and the employer's. When the bank paid a different amount, it says so under the breakdown.
+- `ProjectedPay` gained `employeeSs` / `employerSs` (additive).
+
+## In progress (2026-11-29, night): connecting the dots with the bank (branch `agent/finhub-actuals`)
+- Projected payroll as the bank pays it: salaries one per person; **Social Security** (employee + employer) and **IRS withheld** one line each per company and due date; **Meal cards** one line per company and pay date.
+- December's taxes (paid 20 January) are projected too: the calendars ask `projectedPayroll` for the month before the contract's first version (`monthBefore`), at that version's terms.
+- Once the statements are in, `withActuals` (utils/financialCalendar.ts) matches each money item to its bank movement (same company, same direction, amount within 3% or €1, date within 7 days, closest; each movement once): the item takes the real date and amount and shows **on the bank** (a link when the movement has its document). Nothing is written: it's worked out on every view. Atlas only imports the statements.
+- Not yet: stored payslips' tax lines are still one per person (IRS and SS together), so they won't match the bank's per-company payments.
+
+## In progress (2026-11-29): support documents (branch `agent/finhub-support-docs`)
+- Every income/expense bank movement needs a document; one without shows **No support document** in the ledger and counts as undocumented (Support Documents page, with totals). Transfers, loan payments and payroll don't need one.
+- `supportDocuments` collection: the accountant's requested movements, found (Drive link, required) or missing. Atlas proposes `supportDocs` + `supportRequest` on an import; "Record these" writes them and links the matching bank movement (same amount, ±5 days, the company's). On the page he can paste a Drive link for a missing one.
+- Financial calendar: projected items say "projected, no document".
+- Rules tests added, **not run here**: run `pnpm test:rules:finhub`.
+- Atlas side: `finhub_support_documents` (Atlas #415: finds, copies into Drive's "Support documents/YEAR/MONTH" on one OK, sends) and the "Find support documents" skill.
+
+## In progress (2026-11-29): the whole year in the calendars (branch `agent/finhub-year-calendar`)
+- Financial calendar opens on "This year" (1 Jan to 31 Dec, the past included); the forward windows stay.
+- The balance starts from the accounts' `balance` on their `lastReconciledDate` (the opening balance Atlas set up, until the statements come in) and runs through every movement after it, including those before the window: the header shows that figure and date, today's balance and the year end.
+- Salaries for months without a payslip are projected from the employment contracts (`projectedPayroll` in `utils/financeMath.ts`): net to the bank, the meal card load, and IRS + Social Security on the 20th of the next month. The owner's pay (`isOwnerIncome`) also lands in his household. A stored payslip replaces the projection for its month. The payslip calendar shows them as "Projected (no payslip yet)".
+- Fixed: inactive subscriptions were still in the calendar; a subscription's money now leaves its `paidByEntityId`.
+- Not counted yet: one-off expenses and anything only in the bank statements (that's Atlas's statement pass, the last step).
+
+## In progress (2026-11-27, late): calendar balance + plans from Atlas (branch `agent/finhub-calendar-plans`)
+- Financial calendar: a company picker (or All); "balance now" = that company's accounts' `balance`, then the balance after each movement (`withBalance`), in red below zero. Every money item carries its `entityId`.
+- Atlas proposes days off and trips (`daysOff[]`, `trips[]` on an import); "Add to the calendar" in From Atlas runs `calendarPlanOf`: weekdays only, days already off kept, the trip's company matched by name.
+- Rules: `isValidAtlasImport` allows `daysOff` and `trips` (lists ≤ 20). Rules tests added, **not run here**: run `pnpm test:rules:finhub`.
+- Atlas side: `finhub_calendar_plans` in the Atlas repo.
+
+## In progress (2026-11-27, night): days worked from Atlas (branch `agent/finhub-days-worked`, stacked on the paste branch)
+- Renato tells Atlas "this week I worked 4 days"; Atlas sends an import with `daysWorked[{contractId, reference, clientName, month, days, mode: add|set}]`; the From Atlas card gets "Add these days", which runs `daysWorkedPlan` (`utils/clientContracts.ts`): adds to (or sets) the month's handover, a new handover replacing the old one (handovers have no update rule), the old one's handover date and invoice number kept.
+- Rules: `isValidAtlasImport` allows `daysWorked` (list ≤ 60); rules tests added but **not run here** (no emulator download): run `pnpm test:rules:finhub`.
+- Atlas side: `finhub_days_worked` in the Atlas repo.
+
+## In progress (2026-11-27, night): paste past handovers (branch `agent/finhub-paste-handovers`)
+- Contracts → a contract's Handovers → "Paste from Malt": paste the order's Invoice tab (copied as text); `parseHandovers` (`utils/clientContracts.ts`) reads month, days and billed amount, takes the year from the contract's start (a month that goes backwards is the next year), hands each month over on the 1st of the next and expects pay `paymentTermsDays` later. Months already there are skipped; a billed amount ≠ days × rate is kept as billed and shown in amber.
+- Expected after pasting Renato's three orders: 017436 150/162 days, 26089 120/120, 30557 135/189 (54 left).
+- Next: Atlas proposes handovers itself (Malt invoices or the bank's Malt payments), so this stays a fallback.
+
+## In progress (2026-11-27, evening)
+- **Client contracts from Atlas** (branch `agent/finhub-client-contracts-import`, stacked on
+  `agent/finhub-calendar`): Atlas's `finhub_client_contracts` reads the contracts folder (the
+  Malt orders 017436, 26089, 30557) and proposes them; the From Atlas tab lists them and
+  "Create these" makes each one not in the book yet (same client and reference), for its entity.
+  Rules: an import may carry `clientContracts` (a list, at most 20).
+
+## In progress (2026-11-27, later)
+- **Financial Calendar page and trips** (branch `agent/finhub-calendar`, stacked on
+  `agent/finhub-client-contracts`): one list of the dates that involve money (days off as spans,
+  trips and their per diem, client payments received and projected, salaries, taxes,
+  subscriptions, loan instalments), filters per kind, totals in and out; trips with their
+  expected costs and per diem (`trips`, with rules). Pure `src/utils/financialCalendar.ts`,
+  tested. Atlas side: the "FinHub" Google calendar and the unified calendar card.
+
+## In progress (2026-11-27)
+- **Client contracts** (branch `agent/finhub-client-contracts`), new "Client Contracts" page: a
+  contract is a pot of days at a daily rate over a period (the Malt contract), with
+  renegotiations (new rate, more days, later end, from a month on), monthly handovers (days ×
+  rate, paid N days later), and **days off** (`daysOff`: vacations, days off and the client's
+  closures, entered here: FinHub is the master of the financial calendar). The projection
+  (`src/utils/clientContracts.ts`, tested) counts weekdays minus days off to the day the days
+  run out, and warns N months before. Collections `clientContracts`, `contractHandovers`,
+  `daysOff`, with rules; **run `pnpm test:rules:finhub` before merging**.
+- Next (decided 2026-11-27): FinHub keeps only the financial calendar (days off, trips, money
+  dates) and is its master; Atlas writes it to a "FinHub" Google calendar and shows a unified
+  calendar of everything on its Dashboard. Then Atlas proposes the contract from its PDF and
+  checks each Malt payment against its handover.
+
+## In progress (2026-11-25)
+- **What he committed is kept** (branch `agent/finhub-committed`): committing an Atlas import in
+  the workbench also writes `committed` on the import (`src/utils/committed.ts`): the items he
+  kept, with his edits. Atlas compares it with its proposal and learns from the differences
+  (Atlas repo, "capture now" for its learning loop). Rules allow it on commit only. Run
+  `pnpm test:rules:finhub` before merging (not runnable in the cloud session).
+
+## Earlier (2026-11-24)
 - **Contracts have versions** (branch `agent/finhub-contract-versions`): a contract's terms
   are a list of versions, each from a month on (`src/utils/contractVersions.ts`, tests
   `pnpm --filter finhub test`). Payroll for a month uses the version in force; the top-level
@@ -86,6 +168,45 @@ FinHub's new and only UI: the **Strata Treasury** app Renato generated in Google
    billing, read-only cross-project).
 5. Prod: `noisysource-prod-finhub` in `env/prod.tfvars`, its `.firebaserc` target,
    `.env.nsprod`, the app in `deploy-noisysource-prod.yml`, its authorised domain.
+
+## FinHub MCP and setups (2026-11-25, branch `agent/finhub-mcp`)
+- `mcp/finhub`: Claude Code reads the book and proposes (`finhub_read`, `finhub_get`,
+  `finhub_propose`); proposals land in "From Atlas", marked "by Claude Code".
+- An import can carry a **setup** (entities, accounts with a dated balance, loans): the card
+  lists them and **Create these** makes the missing ones, then marks it applied. IBANs are never
+  in a proposal: add them in Accounts.
+- The AI Studio banner "Create Noisysource & Import 6 Payslips" is gone (it created the wrong
+  company, "NOISYSOURCE - LDA", with sample payslips).
+- 2026-11-25: the book was wiped (Reset Workspace) to start over from Atlas's proposals.
+
+## Planned (agreed 2026-11-24, after the contracts and month imports are settled)
+
+Each is its own session and its own PR(s); put them on the kanban (FinHub board) when one starts.
+
+1. **FinHub is the source of truth for Atlas.** Before the year pass or a month import,
+   Atlas reads the contracts already saved in the book and gives them to the extraction as
+   known facts; it proposes only what the payslips change. Merging flips: what Renato saved
+   wins over an import's version for the same month (today the import wins,
+   `mergeVersions` in `src/utils/contractVersions.ts`). So a correction made once in FinHub
+   (14 payments, per-diem rate, part-time hours) sticks, with no need to repeat it to Atlas.
+2. **Trips.** Per diems (ajudas de custo) are a fixed daily rate per person (Renato:
+   €175.42/day, from the Sep/Oct 2026 payslips: 3 and 4 days) times the days of a trip.
+   - The rate becomes a contract term (a version field, like the meal allowance).
+   - A trip in the book: who, entity, where, from–to, purpose, calendar event, expected
+     flight + hotel + per diem (days × rate), status planned → booked → paid → reconciled.
+   - The forecast shows flight/hotel when booked and the per diem in the next salary.
+   - Atlas plans it ("plan a trip to Brussels for Renato, 3–6 Dec": calendar event + a trip
+     draft for his OK) and reconciles it afterwards (invoices from Gmail, the payslip's
+     per-diem line, the bank lines): planned vs real per trip.
+   - Rules: Atlas would need to propose trips (like `atlas_imports`, pending until his OK).
+3. **A FinHub MCP**: built 2026-11-25 (#178), see "FinHub MCP and setups" above. Decided
+   (Renato, 2026-11-24): agents read and write, but every write is a proposal, and the final
+   approval is always his, in FinHub.
+
+Facts learnt on the way (2026-11-24): every Noisy Source contract is 14 payments; only
+Bernardo gets a separate holiday-subsidy slip (`…_M06P2_…`, a second run); Marisa and
+Bernardo are part-time (20h/week); Renato has a meal card (€10.20/day) and a €420 child
+voucher; Renato was on leave in January 2026.
 
 ## Risky / in flight
 - This PR changes `pnpm-lock.yaml` peer entries for other packages (Tailwind 4 brings

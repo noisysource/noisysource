@@ -25,7 +25,7 @@ import type {
   StatementLine,
   TaxSetting,
 } from '../types/finance';
-import { termsAt } from './contractVersions';
+import { sortedVersions, START_MONTH, termsAt } from './contractVersions';
 
 export function formatMoney(
   amount: number,
@@ -671,6 +671,86 @@ export function build12MonthForecast(params: {
   return rows;
 }
 
+/** A month's pay worked out from an employment contract, for a month with no payslip yet. */
+export interface ProjectedPay {
+  key: string;
+  contractId: string;
+  entityId: string;
+  /** The worker's own household, when the pay is the owner's income. */
+  personalEntityId: string;
+  employeeName: string;
+  monthKey: string;
+  payDate: string;
+  taxDueDate: string;
+  /** Net pay to the bank (the meal card and child vouchers go elsewhere). */
+  cashToBank: number;
+  /** The meal card load, paid by the company to the card issuer. */
+  mealCard: number;
+  /** IRS and Social Security withheld, plus the employer's Social Security, due on the 20th. */
+  taxes: number;
+  /** Of which Social Security, the employee's and the employer's (one payment a month, per company). */
+  socialSecurity: number;
+  /** Of which IRS withheld (another payment, per company). */
+  irs: number;
+  /** Social Security split: withheld from the pay, and the employer's on top. */
+  employeeSs: number;
+  employerSs: number;
+  /** Gross with benefits, and what the month costs the employer (gross + benefits + employer SS). */
+  gross: number;
+  employerCost: number;
+}
+
+const payslipName = (c: EmploymentContract) => `${c.workerName} (${c.roleTitle})`;
+
+/**
+ * Pay for each active contract and month that has no payslip: what a payslip would say, from
+ * the contract's terms that month. A contract with versions starts at its first one, or the
+ * month before with `monthBefore` (the calendars ask for it: the book starts in January, but
+ * December's taxes are paid on 20 January, at January's terms).
+ */
+export function projectedPayroll(
+  contracts: readonly EmploymentContract[],
+  payslips: readonly { contractId?: string; entityId?: string; employeeName: string; payDate: string }[],
+  monthKeys: readonly string[],
+  opts: { readonly monthBefore?: boolean } = {},
+): ProjectedPay[] {
+  const out: ProjectedPay[] = [];
+  for (const c of contracts) {
+    if (!c.active) continue;
+    const first = sortedVersions(c.versions)[0]?.effectiveFrom;
+    const name = payslipName(c);
+    for (const m of monthKeys) {
+      if (first && first !== START_MONTH && m < (opts.monthBefore ? addMonths(first, -1) : first)) continue;
+      if (payslips.some((p) => (p.contractId === c.id || (p.entityId === c.entityId && p.employeeName === name)) && p.payDate.startsWith(m))) continue;
+      // The month before the first version is worked out at that version's terms.
+      const early = Boolean(first && first !== START_MONTH && m < first);
+      const terms = early && first ? { ...c, ...termsAt(c, first), versions: undefined } : c;
+      const b = computeContractMonthlyBreakdown(terms, m);
+      const mealCard = termsAt(terms, m).mealPaymentMethod === 'card' ? b.mealTotal : 0;
+      out.push({
+        key: `${c.id}:${m}`,
+        contractId: c.id,
+        entityId: c.entityId,
+        personalEntityId: c.isOwnerIncome ? c.personalEntityId || '' : '',
+        employeeName: name,
+        monthKey: m,
+        payDate: b.payDate,
+        taxDueDate: b.taxDueDate,
+        cashToBank: Number(Math.max(0, b.netDisbursement - mealCard - b.childTotal).toFixed(2)),
+        mealCard,
+        taxes: b.totalTaxRemittance,
+        socialSecurity: Number((b.employeeSs + b.employerSs).toFixed(2)),
+        irs: b.employeeIrs,
+        employeeSs: b.employeeSs,
+        employerSs: b.employerSs,
+        gross: b.grossTotal,
+        employerCost: b.totalEmployerCost,
+      });
+    }
+  }
+  return out;
+}
+
 export function buildCalendarEvents(params: {
   monthKey: string;
   payslips: PayslipRecord[];
@@ -678,6 +758,8 @@ export function buildCalendarEvents(params: {
   transactions: LedgerTransaction[];
   recurringExpenses?: RecurringExpense[];
   entities: Entity[];
+  /** With these, months without a payslip get the contract's pay, projected. */
+  employmentContracts?: EmploymentContract[];
 }): CalendarEvent[] {
   const {
     monthKey,
@@ -722,6 +804,15 @@ export function buildCalendarEvents(params: {
         sourceId: p.id,
       });
     }
+  }
+
+  // The pay of contracts with no payslip this month (and last month's, whose taxes fall in this one).
+  for (const p of projectedPayroll(params.employmentContracts ?? [], payslips, [addMonths(monthKey, -1), monthKey], { monthBefore: true })) {
+    const entityName = entityMap.get(p.entityId) ?? 'Entity';
+    if (p.payDate.startsWith(monthKey))
+      events.push({ id: `projpay-${p.key}`, date: p.payDate, title: `Net Pay · ${p.employeeName}`, subtitle: `Projected from the contract${p.mealCard ? ` · meal card ${p.mealCard.toFixed(2)} apart` : ''}`, amount: p.cashToBank, kind: 'payslip_net', entityId: p.entityId, entityName, status: 'projected', sourceId: p.contractId });
+    if (p.taxDueDate.startsWith(monthKey))
+      events.push({ id: `projtax-${p.key}`, date: p.taxDueDate, title: `Payroll Taxes · ${p.employeeName}`, subtitle: 'Projected from the contract', amount: p.taxes, kind: 'payslip_tax', entityId: p.entityId, entityName, status: 'projected', sourceId: p.contractId });
   }
 
   const [yStr, mStr] = monthKey.split('-');
@@ -1510,5 +1601,108 @@ export function computePersonalIrsSummary(params: {
     estimatedPayableOrRefund,
     bracketLabel: bracket.label,
     sourcesBreakdown,
+  };
+}
+
+
+/** One person's month in a payroll year: from the payslip when there is one, else from the contract. */
+export interface PayrollMonth {
+  employeeName: string;
+  entityId: string;
+  contractId: string;
+  month: string;
+  source: 'payslip' | 'projected';
+  gross: number;
+  /** IRS and Social Security withheld from the pay. */
+  withheld: number;
+  /** The employer's Social Security (and other contributions) on top. */
+  employerSs: number;
+  /** What the person receives (to the bank, the meal card and vouchers included). */
+  net: number;
+  /** Gross + the employer's charges. */
+  employerCost: number;
+}
+
+export interface PayrollTotals {
+  gross: number;
+  withheld: number;
+  employerSs: number;
+  net: number;
+  employerCost: number;
+  /** Months from payslips and months worked out from the contracts. */
+  payslipMonths: number;
+  projectedMonths: number;
+}
+
+export interface PayrollYear {
+  year: number;
+  people: (PayrollTotals & { employeeName: string; entityId: string; contractId: string })[];
+  total: PayrollTotals;
+  months: PayrollMonth[];
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const sumUp = (rows: readonly PayrollMonth[]): PayrollTotals => ({
+  gross: r2(rows.reduce((n, x) => n + x.gross, 0)),
+  withheld: r2(rows.reduce((n, x) => n + x.withheld, 0)),
+  employerSs: r2(rows.reduce((n, x) => n + x.employerSs, 0)),
+  net: r2(rows.reduce((n, x) => n + x.net, 0)),
+  employerCost: r2(rows.reduce((n, x) => n + x.employerCost, 0)),
+  payslipMonths: rows.filter((x) => x.source === 'payslip').length,
+  projectedMonths: rows.filter((x) => x.source === 'projected').length,
+});
+
+/**
+ * A year of payroll as FinHub counts it (what Atlas quotes, so it never does the sums itself):
+ * every payslip paid that year, and for each active contract the months with no payslip, worked
+ * out from the terms in force each month (the 14 payments included). Optionally one company's.
+ */
+export function payrollYear(
+  contracts: readonly EmploymentContract[],
+  payslips: readonly PayslipRecord[],
+  year: number,
+  entityId?: string,
+): PayrollYear {
+  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const inYear = payslips.filter((p) => p.payDate?.startsWith(`${year}-`));
+  const rows: PayrollMonth[] = [
+    ...inYear.map((p): PayrollMonth => {
+      const c = contracts.find((x) => x.id === p.contractId || (x.entityId === p.entityId && payslipName(x) === p.employeeName));
+      const employer = (p.employerTaxes || 0) + (p.employerContributions || 0);
+      return {
+        employeeName: c ? payslipName(c) : p.employeeName,
+        entityId: p.entityId,
+        contractId: c?.id ?? p.contractId ?? '',
+        month: p.payDate.slice(0, 7),
+        source: 'payslip',
+        gross: r2(p.grossPay || 0),
+        withheld: r2(p.employeeWithholdings || 0),
+        employerSs: r2(employer),
+        net: r2(p.netPay || 0),
+        employerCost: r2((p.grossPay || 0) + employer),
+      };
+    }),
+    ...projectedPayroll(contracts, payslips, months).map((p): PayrollMonth => ({
+      employeeName: p.employeeName,
+      entityId: p.entityId,
+      contractId: p.contractId,
+      month: p.monthKey,
+      source: 'projected',
+      gross: p.gross,
+      withheld: r2(p.irs + p.employeeSs),
+      employerSs: p.employerSs,
+      net: r2(p.gross - p.irs - p.employeeSs),
+      employerCost: p.employerCost,
+    })),
+  ]
+    .filter((x) => !entityId || x.entityId === entityId)
+    .sort((a, b) => a.month.localeCompare(b.month) || a.employeeName.localeCompare(b.employeeName));
+  const people = new Map<string, PayrollMonth[]>();
+  for (const x of rows) people.set(`${x.entityId}|${x.employeeName}`, [...(people.get(`${x.entityId}|${x.employeeName}`) ?? []), x]);
+  return {
+    year,
+    people: [...people.values()].map((list) => ({ employeeName: list[0].employeeName, entityId: list[0].entityId, contractId: list[0].contractId, ...sumUp(list) })),
+    total: sumUp(rows),
+    months: rows,
   };
 }

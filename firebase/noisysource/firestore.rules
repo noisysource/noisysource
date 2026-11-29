@@ -41,6 +41,10 @@ service cloud.firestore {
       // exactly as it is: rules are permissive-OR, so this grants the bridge one
       // more document and widens nothing for anyone else.
       allow read: if isBridge() && docId == 'tuya_devices';
+      // Likewise the TV, Roomba and cameras (domotics-bridge/src/media/config.ts),
+      // with the cameras' and the Roomba's passwords: the bridge reads it, nobody
+      // writes it from a client (deploy/sync-media-devices.js, with gcloud).
+      allow read: if isBridge() && docId == 'media_devices';
       // Heating automation settings (domotics-bridge/src/automation.ts). Unlike
       // the display documents above, this one decides how the house is heated,
       // so only the owner may read or change it; the bridge reads it to act on.
@@ -134,7 +138,11 @@ service cloud.firestore {
     }
 
     match /domotics_state/{docId} {
-      allow read: if isDomoticsOwner() || isAtlas();
+      // `media` is the TV, Roomba and cameras' state; `snap_<camera>` a camera's
+      // last snapshot, taken when the owner asks for one from away. Atlas sees
+      // the house's state, the TV and the Roomba included, but not what the
+      // cameras see.
+      allow read: if isDomoticsOwner() || (isAtlas() && !docId.matches('snap_.*'));
       allow write: if isBridge();
     }
 
@@ -154,6 +162,26 @@ service cloud.firestore {
     // slot. Like the incidents: the owner reads, only the bridge writes, nobody
     // deletes. The bridge patches one slot at a time, so create + update is all
     // it needs, and only under a date id; it never reads them back.
+    // Tesla (functions/src/domotics/tesla.ts): the cars' last readings and the
+    // daily call counter. Written only by the functions (admin SDK); the owner
+    // reads them. The tokens are in domotics_config/tesla, which the allowlist
+    // above keeps from every client.
+    match /domotics_tesla/{docId} {
+      allow read: if isDomoticsOwner();
+    }
+    match /domotics_tesla_usage/{docId} {
+      allow read: if isDomoticsOwner();
+    }
+    // Charging sessions from Tesla's history and our own readings of the cars
+    // (functions/src/domotics/teslaCharging.ts): written by the functions
+    // only (Admin SDK), read by the owner through the `teslaCharging` callable.
+    match /domotics_tesla_charging/{docId} {
+      allow read: if isDomoticsOwner();
+    }
+    match /domotics_tesla_readings/{docId} {
+      allow read: if isDomoticsOwner();
+    }
+
     match /domotics_energy/{docId} {
       allow read: if isDomoticsOwner() || isAtlas();
       allow create, update: if isBridge() && docId.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
@@ -275,8 +303,20 @@ service cloud.firestore {
     }
 
     // Read access: the book's keepers, and Atlas.
+    // Claude Code (mcp/finhub), signed in as its own verified account.
+    function isClaudeCode() {
+      return isAuthenticated() &&
+        request.auth.token.email == 'claude-code@kidclub.pt' &&
+        request.auth.token.email_verified == true;
+    }
+
+    // The agents that read the book and propose changes to it (never write it).
+    function finhubAgent() {
+      return isAtlas() ? 'atlas' : isClaudeCode() ? 'claude-code' : '';
+    }
+
     function isBookReader(userId) {
-      return userId == finhubBook() && (isFinhubUser() || isAtlas());
+      return userId == finhubBook() && (isFinhubUser() || finhubAgent() != '');
     }
 
     function isValidId(id) {
@@ -325,10 +365,10 @@ service cloud.firestore {
     // to its keys, types and sizes; always pending, always Atlas's.
     function isValidAtlasImport(data) {
       return data.keys().hasOnly(['entityHint', 'month', 'summary', 'sources', 'statements', 'payslips',
-          'contracts', 'subscriptions', 'facilities', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+          'contracts', 'subscriptions', 'facilities', 'setup', 'clientContracts', 'daysWorked', 'daysOff', 'trips', 'supportDocs', 'supportRequest', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
         data.keys().hasAll(['entityHint', 'month', 'summary', 'sources', 'statements', 'payslips',
           'contracts', 'subscriptions', 'facilities', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
-        data.status == 'pending' && data.createdBy == 'atlas' &&
+        data.status == 'pending' && data.createdBy == finhubAgent() &&
         data.entityHint is string && data.entityHint.size() <= 100 &&
         data.month is string && data.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$') &&
         data.summary is string && data.summary.size() <= 4000 &&
@@ -338,7 +378,34 @@ service cloud.firestore {
         data.contracts is list && data.contracts.size() <= 20 &&
         data.subscriptions is list && data.subscriptions.size() <= 200 &&
         data.facilities is list && data.facilities.size() <= 20 &&
+        // A proposed setup: entities, accounts (never account numbers) and loans.
+        (!('setup' in data) || (data.setup is map &&
+          data.setup.keys().hasOnly(['entities', 'accounts', 'loans']) &&
+          (!('entities' in data.setup) || (data.setup.entities is list && data.setup.entities.size() <= 10)) &&
+          (!('accounts' in data.setup) || (data.setup.accounts is list && data.setup.accounts.size() <= 20)) &&
+          (!('loans' in data.setup) || (data.setup.loans is list && data.setup.loans.size() <= 20)))) &&
+        // Proposed client contracts (the Malt orders); he creates them in FinHub.
+        (!('clientContracts' in data) || (data.clientContracts is list && data.clientContracts.size() <= 20)) &&
+        // Days worked on a client contract; he adds them to the month's handover in FinHub.
+        (!('daysWorked' in data) || (data.daysWorked is list && data.daysWorked.size() <= 60)) &&
+        // Plans for the financial calendar; he adds them in FinHub, its master.
+        (!('daysOff' in data) || (data.daysOff is list && data.daysOff.size() <= 20)) &&
+        (!('trips' in data) || (data.trips is list && data.trips.size() <= 20)) &&
+        // Support documents for the accountant's list; he records them in FinHub.
+        (!('supportDocs' in data) || (data.supportDocs is list && data.supportDocs.size() <= 100)) &&
+        (!('supportRequest' in data) || data.supportRequest is map) &&
         data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    // What he committed from an import (utils/committed.ts): the items he kept, with his edits.
+    function isValidCommitted(c) {
+      return c is map &&
+        c.keys().hasOnly(['contracts', 'subscriptions', 'facilities', 'payslips', 'statements']) &&
+        c.contracts is list && c.contracts.size() <= 20 &&
+        c.subscriptions is list && c.subscriptions.size() <= 200 &&
+        c.facilities is list && c.facilities.size() <= 20 &&
+        c.payslips is list && c.payslips.size() <= 60 &&
+        c.statements is list && c.statements.size() <= 20;
     }
 
     function isValidWorkspaceProfile(data) {
@@ -506,6 +573,89 @@ service cloud.firestore {
         data.sourceFilename is string && data.sourceFilename.size() <= 140 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    // Client contracts (finhub/src/utils/clientContracts.ts): a pot of days at a daily rate.
+    function isValidClientContract(data) {
+      let keys = ['userId', 'entityId', 'clientName', 'reference', 'startDate', 'endDate',
+        'daysAllowed', 'dailyRate', 'vatRate', 'paymentTermsDays', 'warnMonths', 'amendments',
+        'active', 'notes', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys) &&
+        data.userId == finhubBook() && isValidId(data.entityId) &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+        data.reference is string && data.reference.size() <= 100 &&
+        isValidDateStr(data.startDate) && isValidDateStr(data.endDate) && data.endDate >= data.startDate &&
+        data.daysAllowed is number && data.daysAllowed > 0 && data.daysAllowed <= 2000 &&
+        data.dailyRate is number && data.dailyRate > 0 && data.dailyRate <= 100000 &&
+        data.vatRate is number && data.vatRate >= 0 && data.vatRate <= 23 &&
+        data.paymentTermsDays is number && data.paymentTermsDays >= 0 && data.paymentTermsDays <= 365 &&
+        data.warnMonths is number && data.warnMonths >= 0 && data.warnMonths <= 24 &&
+        data.amendments is list && data.amendments.size() <= 24 &&
+        data.active is bool &&
+        data.notes is string && data.notes.size() <= 1000;
+    }
+
+    function isValidContractHandover(data) {
+      let keys = ['userId', 'contractId', 'month', 'days', 'dailyRate', 'amount', 'handedOverAt',
+        'expectedPayDate', 'invoiceNumber', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys) &&
+        data.userId == finhubBook() && isValidId(data.contractId) &&
+        isValidMonthStr(data.month) &&
+        data.days is number && data.days > 0 && data.days <= 31 &&
+        data.dailyRate is number && data.dailyRate > 0 &&
+        data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+        isValidDateStr(data.handedOverAt) && isValidDateStr(data.expectedPayDate) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() <= 60;
+    }
+
+    // A day he won't work, entered in FinHub (its master; Atlas puts it in his Google Calendar).
+    function isValidDayOff(data) {
+      let keys = ['userId', 'date', 'kind', 'label', 'source', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys) &&
+        data.userId == finhubBook() && isValidDateStr(data.date) &&
+        data.kind in ['vacation', 'day_off', 'client_closure', 'public_holiday'] &&
+        data.label is string && data.label.size() <= 120 &&
+        data.source == 'manual';
+    }
+
+    // A support document for a movement the accountant asked about (finhub/src/utils/supportDocuments.ts).
+    function isValidSupportDocument(data) {
+      let keys = ['userId', 'entityId', 'date', 'amount', 'description', 'status', 'fileName', 'driveFileId',
+        'driveWebViewLink', 'foundIn', 'requestFrom', 'requestSubject', 'requestedAt', 'transactionId', 'notes',
+        'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys) &&
+        data.userId == finhubBook() && isValidOptionalId(data.entityId) &&
+        isValidDateStr(data.date) && data.amount is number && data.amount >= -10000000 && data.amount <= 10000000 &&
+        data.description is string && data.description.size() <= 200 &&
+        data.status in ['found', 'missing'] &&
+        data.fileName is string && data.fileName.size() <= 200 &&
+        data.driveFileId is string && data.driveFileId.size() <= 200 &&
+        data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500 &&
+        (data.driveWebViewLink == '' || data.driveWebViewLink.matches('https://(drive|docs)[.]google[.]com/.*')) &&
+        (data.status == 'missing' || data.driveWebViewLink != '') &&
+        data.foundIn is string && data.foundIn.size() <= 60 &&
+        data.requestFrom is string && data.requestFrom.size() <= 200 &&
+        data.requestSubject is string && data.requestSubject.size() <= 200 &&
+        (data.requestedAt == '' || isValidDateStr(data.requestedAt)) &&
+        isValidOptionalId(data.transactionId) &&
+        data.notes is string && data.notes.size() <= 500;
+    }
+
+    // A trip (finhub/src/utils/financialCalendar.ts): the costs it should bring and its per diem.
+    function isValidTrip(data) {
+      let keys = ['userId', 'entityId', 'title', 'destination', 'startDate', 'endDate', 'traveller',
+        'status', 'perDiemDaily', 'perDiemDays', 'costs', 'notes', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys) &&
+        data.userId == finhubBook() && isValidId(data.entityId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.destination is string && data.destination.size() <= 120 &&
+        isValidDateStr(data.startDate) && isValidDateStr(data.endDate) && data.endDate >= data.startDate &&
+        data.traveller is string && data.traveller.size() <= 120 &&
+        data.status in ['planned', 'booked', 'done', 'cancelled'] &&
+        data.perDiemDaily is number && data.perDiemDaily >= 0 && data.perDiemDaily <= 10000 &&
+        data.perDiemDays is number && data.perDiemDays >= 0 && data.perDiemDays <= 366 &&
+        data.costs is list && data.costs.size() <= 30 &&
+        data.notes is string && data.notes.size() <= 1000;
     }
 
     function isValidForecastItem(data) {
@@ -841,16 +991,19 @@ service cloud.firestore {
       // inner fields are re-checked and coerced by the app when it opens one.
       match /atlas_imports/{importId} {
         allow get, list: if isSignedIn() && isBookReader(userId);
-        allow create: if isAtlas() && userId == finhubBook() && isValidId(importId) &&
+        // An agent proposes (Atlas or Claude Code, each as itself); only he decides, in FinHub.
+        allow create: if finhubAgent() != '' && userId == finhubBook() && isValidId(importId) &&
           isValidAtlasImport(incoming()) &&
           incoming().createdAt == request.time && incoming().updatedAt == request.time;
-        allow update: if (isAtlas() && userId == finhubBook() &&
-            existing().status == 'pending' &&
+        allow update: if (finhubAgent() != '' && userId == finhubBook() &&
+            existing().status == 'pending' && existing().createdBy == finhubAgent() &&
             isValidAtlasImport(incoming()) && incoming().updatedAt == request.time) ||
           (isOwner(userId) && existing().status == 'pending' &&
             incoming().status in ['applied', 'dismissed'] &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decidedAt']) &&
-            incoming().decidedAt == request.time);
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decidedAt', 'committed']) &&
+            incoming().decidedAt == request.time &&
+            // What he committed (only on commit), for Atlas to learn from his corrections.
+            (!('committed' in incoming()) || (incoming().status == 'applied' && isValidCommitted(incoming().committed))));
         allow delete: if isOwner(userId);
       }
 
@@ -971,6 +1124,72 @@ service cloud.firestore {
             ])
           );
         allow delete: if isVerified() && isValidId(userId) && isValidId(payslipId) && isOwner(userId);
+      }
+
+      match /clientContracts/{contractId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(contractId) && isBookReader(userId);
+        allow list: if isSignedIn() && isBookReader(userId) && resource.data.userId == finhubBook();
+        allow create: if isVerified() && isValidId(userId) && isValidId(contractId) && isOwner(userId) &&
+          isValidClientContract(incoming()) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          entityExists(userId, incoming().entityId);
+        allow update: if isVerified() && isValidId(userId) && isValidId(contractId) && isOwner(userId) &&
+          isValidClientContract(incoming()) &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time &&
+          entityExists(userId, incoming().entityId);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(contractId) && isOwner(userId);
+      }
+
+      match /contractHandovers/{handoverId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(handoverId) && isBookReader(userId);
+        allow list: if isSignedIn() && isBookReader(userId) && resource.data.userId == finhubBook();
+        allow create: if isVerified() && isValidId(userId) && isValidId(handoverId) && isOwner(userId) &&
+          isValidContractHandover(incoming()) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/finhub_books/$(userId)/clientContracts/$(incoming().contractId));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(handoverId) && isOwner(userId);
+      }
+
+      // His days off: FinHub is their master (Atlas shows them in his calendars, never writes them here).
+      match /daysOff/{dayId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(dayId) && isBookReader(userId);
+        allow list: if isSignedIn() && isBookReader(userId) && resource.data.userId == finhubBook();
+        allow create: if isVerified() && isValidId(userId) && isValidId(dayId) && isOwner(userId) &&
+          isValidDayOff(incoming()) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(dayId) && isOwner(userId) &&
+          isValidDayOff(incoming()) &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(dayId) && isOwner(userId);
+      }
+
+      // Support documents: what was found (or not) for the movements the accountant asked about.
+      // Atlas proposes them (atlas_imports.supportDocs); the keeper writes them here.
+      match /supportDocuments/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && isBookReader(userId);
+        allow list: if isSignedIn() && isBookReader(userId) && resource.data.userId == finhubBook();
+        allow create: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidSupportDocument(incoming()) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidSupportDocument(incoming()) &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId);
+      }
+
+      // Trips: part of FinHub's financial calendar (Atlas reads them; only the keeper writes).
+      match /trips/{tripId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(tripId) && isBookReader(userId);
+        allow list: if isSignedIn() && isBookReader(userId) && resource.data.userId == finhubBook();
+        allow create: if isVerified() && isValidId(userId) && isValidId(tripId) && isOwner(userId) &&
+          isValidTrip(incoming()) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          entityExists(userId, incoming().entityId);
+        allow update: if isVerified() && isValidId(userId) && isValidId(tripId) && isOwner(userId) &&
+          isValidTrip(incoming()) &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time &&
+          entityExists(userId, incoming().entityId);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(tripId) && isOwner(userId);
       }
 
       match /forecastItems/{itemId} {
