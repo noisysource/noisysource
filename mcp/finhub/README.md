@@ -29,6 +29,14 @@ or update only its own pending proposals. A proposal never carries bank account 
    }
    ```
 
+## Atlas reads through it too
+Atlas (`noisysource/Atlas`, setting **The FinHub MCP server** / `FINHUB_MCP`) starts this
+server with its own FinHub login (`atlas@kidclub.pt`, `npm run finhub:connect` there) and
+offers only the tools marked `annotations.readOnlyHint: true` (`finhub_read`, `finhub_get`), to
+answer money questions from the book. It never calls `finhub_propose`: Atlas proposes through
+its own imports. **Changing a tool's name, its read/change mark or the collections means
+telling Atlas.**
+
 ## How agents should use it
 - Read before proposing (`finhub_read` entities, accounts, contracts…): propose only what's
   missing or wrong, and say in the summary where each figure came from (the document).
