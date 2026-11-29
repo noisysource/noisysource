@@ -222,7 +222,12 @@ export const teslaVehicles = onCall<{ refresh?: boolean }>(async request => {
  * open. About 24 calls a day, plus one per hour a car is awake, out of the
  * daily cap of DAILY_CALL_CAP.
  */
-export const teslaReadHourly = onSchedule({ schedule: "every 60 minutes", timeZone: "Europe/Lisbon" }, async () => {
+// firebase-tools expands the global "functions-runtime@" for the function, but passes it raw to
+// the function's Cloud Scheduler job, which refuses it (400 invalid argument, 29/11). The job gets
+// the full address; GCLOUD_PROJECT is set when firebase-tools reads this code at deploy.
+const SCHEDULER_ACCOUNT = process.env.GCLOUD_PROJECT ? `functions-runtime@${process.env.GCLOUD_PROJECT}.iam.gserviceaccount.com` : "functions-runtime@";
+
+export const teslaReadHourly = onSchedule({ schedule: "every 60 minutes", timeZone: "Europe/Lisbon", serviceAccount: SCHEDULER_ACCOUNT }, async () => {
   if (!(await db().doc(TOKEN_DOC).get()).data()?.refreshToken) return;
   try {
     await readCars(Date.now(), true);
