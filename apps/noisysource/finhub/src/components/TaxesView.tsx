@@ -616,7 +616,7 @@ export function TaxesView({
                 onClick={() => onNavigate('personal_income')}
                 className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 cursor-pointer"
               >
-                <span>Edit Personal Jobs</span>
+                <span>Edit Income</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
