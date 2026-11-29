@@ -31,6 +31,7 @@ resource "google_project_iam_member" "deploy" {
     "roles/serviceusage.serviceUsageAdmin", # firebase deploy / terraform enable APIs
     "roles/iam.serviceAccountViewer",       # terraform reads the bindings in this file
     "roles/orgpolicy.policyViewer",         # terraform reads the org policy override
+    "roles/cloudscheduler.admin",           # scheduled functions (teslaReadHourly) create/update their job
   ])
   project = var.project_id
   role    = each.key
