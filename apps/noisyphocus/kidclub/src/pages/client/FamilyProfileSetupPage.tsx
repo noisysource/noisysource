@@ -6,6 +6,7 @@ import { nifFieldError, normalizeNif, NIF_OPT_OUT_LABEL } from '../../lib/nif';
 import { profilePaymentChoice } from '../../lib/paymentMethod';
 import { deleteField } from 'firebase/firestore';
 import { reportClientError } from '../../lib/clientErrors';
+import { useBrand } from '../../contexts/TenantContext';
 
 interface SetupForm {
   name: string;
@@ -19,6 +20,7 @@ interface SetupForm {
 }
 
 export default function FamilyProfileSetupPage({ family, onComplete }: { family: Family; onComplete: () => void }) {
+  const brand = useBrand();
   const user = useUser();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -86,7 +88,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-md w-full max-w-lg p-8">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">Bem-vindo ao Arco-Íris</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Bem-vindo ao {brand.shortName}</h1>
           <p className="text-gray-500 mt-2 text-sm">
             Complete o seu perfil antes de continuar. Estes dados serão usados nas faturas.
           </p>

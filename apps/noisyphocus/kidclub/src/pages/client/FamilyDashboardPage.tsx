@@ -3,6 +3,7 @@ import { useUser } from '@shared/hooks';
 import { Family, Child, StudyRoomEntry, TransportationSubscription } from '@shared/models';
 import { Link } from 'react-router-dom';
 import { familyService } from '../../services/familyService';
+import { useBrand } from '../../contexts/TenantContext';
 
 interface ChildWithSubs {
   child: Child;
@@ -23,6 +24,7 @@ const isPending = (s: string) => s === 'pending';
 const isCancelled = (s: string) => s === 'cancelled';
 
 export default function FamilyDashboardPage() {
+  const brand = useBrand();
   const user = useUser();
   const [family, setFamily] = useState<Family | null>(null);
   const [childData, setChildData] = useState<ChildWithSubs[]>([]);
@@ -99,7 +101,7 @@ export default function FamilyDashboardPage() {
       {/* Header card */}
       <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-6 rounded-lg shadow-lg">
         <h1 className="text-2xl font-bold mb-1">Bem-vindo, {family?.primaryContact.name.split(' ')[0]}</h1>
-        <p className="text-blue-100 text-sm mb-6">Área de Família — Arco-Íris da Pequenada</p>
+        <p className="text-blue-100 text-sm mb-6">Área de Família — {brand.name}</p>
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
           <div className="bg-white/10 rounded-lg p-3 sm:p-4">
             <p className="text-xs sm:text-sm opacity-90 mb-1">Mensalidade total</p>

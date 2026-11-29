@@ -4,6 +4,68 @@
 
 **Last updated:** 2026-11-18 (the promotion note just below; camp sections as of 2026-11-17; the rest is as of 2026-11-11), after the `staging` → `main` promotion #141 (the section just below and the state in each section heading; the sections' bodies were not re-checked and still read as written before the promotion)
 
+## 🏢 2026-11-29: KidClub serves several companies (step 1 of 4) — PR #211, branch `agent/kidclub-platform`, on dev, NOT merged
+
+**The decision (Renato, 2026-11-29):** KidClub becomes the platform, owned by Noisy Source; the business that was called
+KidClub is its first client, as Arco-Íris da Pequenada. Other kids' companies become clients of the same app. So this
+app, not a new one, becomes multi-company. `apps/noisysource/platform` (same PR) is the demonstration for pitching, and
+the source of the "compare the companies" flow to bring here later.
+
+**What step 1 did.** A company ("tenant") has an id; its data is `_apps/{tenantId}/...`. Arco-Íris stays `_apps/arcoiris`
+and nothing moved. Nothing should look or behave differently for Arco-Íris.
+- **App:** the company comes from the address, `?empresa=<id>`, remembered per tab (`src/lib/tenant.ts`); absent =
+  Arco-Íris. `lib/db.ts`, `lib/callable.ts` (adds `tenantId` to every call) and the payment-proof upload follow it. Name,
+  email, address, NIF and legal entity come from `useBrand()` (`src/contexts/TenantContext.tsx`): Arco-Íris's are built
+  in (`ARCOIRIS_BRAND`, `packages/shared/lib/tenant.ts`), another company's are its `tenants/{id}` document. Done on:
+  header, landing, terms, privacy, public event and party pages, admin sidebar, family dashboard, profile setup,
+  subscriptions, event sign-up. `/admin` is for the current company's staff (`TenantAdminRoute`).
+- **Owner's page `/plataforma`** (roles.owner; link at the top of the admin sidebar): create a test company (copies
+  Arco-Íris's `config/*` as a start), open it, make someone its admin by email, switch it off.
+- **Functions:** `functions/src/kidclub/tenant.ts`. The company travels with the work (AsyncLocalStorage): callables read
+  `tenantId` from the data, triggers from the path (`_apps/{tenantId}/...`), scheduled jobs run once per company
+  (Arco-Íris first; another company's failure is logged, never stops the rest). `appCol()` follows it, so the business
+  code is unchanged. Staff: `isStaff` (owner; Arco-Íris `roles.rainbowAdmin`; others `users/{uid}.tenants[id] == 'admin'`).
+- **No other company can reach Vendus, EasyPay or Gmail** (`functions/src/externalGuard.ts`): those accounts are
+  Arco-Íris's. A test company's bills are created; paying, invoicing and emails fail with a clear error. That is step 3.
+- **Rules:** `firestore.rules` has one block for every company; every rule starts with `isTenant(tenantId)` (Arco-Íris, or
+  a `tenants/{id}` document), and `isRainbowAdmin()` became `isTenantAdmin(tenantId)`. `storage.rules` likewise.
+- **A hole closed on the way (it is in prod today, see "Risky" below):** a person's own `users/{uid}` record could be
+  created with any content, roles included.
+
+**Checked.** Functions: 484 tests pass (23 new in `tenant.test.ts`, the rest untouched). App: tests, build, no new type
+errors (the 10 on `staging` are still there). In a browser, with the network cut: Arco-Íris's landing, terms and privacy
+read as before; `?empresa=<other>` never shows Arco-Íris's name or contacts. **Rules: every rules test passes in CI**
+(new workflow `.github/workflows/rules-tests.yml`, runs on any PR that touches rules): the four KidClub suites as they
+were, plus `kidclub-tenants` (58 checks: one company's staff are nobody in another, nothing under an id that isn't a
+company, nobody makes themself staff).
+
+**Not checked (needs Renato, signed in, on dev):** anything against real Firestore. Suggested: (1) Arco-Íris on dev works
+as before: sign in as a parent, open a subscription, open /admin; (2) `/plataforma` → create "Girassol Kids" → Abrir →
+the amber "Empresa de teste" bar shows, sign up as a parent, enrol a child; (3) back in Arco-Íris's /admin, that family
+is not there; (4) in Girassol's /admin, Arco-Íris's families are not there.
+
+**Known limits of step 1**
+- A magic-link sign-in opens a new tab, which is Arco-Íris's. To test another company, sign in with Google.
+- Emails written to another company's outbox still say Arco-Íris in their text (they aren't sent).
+- The landing page's description, photos and logo fallback, the party and camp wording, and `impersonateUser` are still
+  Arco-Íris's. `studyroom_documents/` in Storage is not per company.
+- FinHub reads `_apps/arcoiris/billing` as before; it knows nothing of other companies.
+- Terms and privacy: three sentences were reworded so a company's name fits ("pela equipa de …"); section 8 still says
+  the platform's content belongs to Noisy Phocus, Lda. Decide what it should say now that Noisy Source owns the platform.
+
+**Next steps:** 2. roles and test companies tried by real people; 3. Vendus, EasyPay and email per company;
+4. the comparison flow, feature switches and plans from `apps/noisysource/platform`.
+
+**Risky / needs a decision**
+- **Prod hole, open today:** `users/{userId}` `allow create` in `firestore.rules` checks only that the id is the caller's
+  own, so a brand-new account can create its record with `roles.rainbowAdmin: true` and read every family. Fixed in this
+  branch (roles must all be `false`, no `tenants`), tested in `kidclub-tenants`. This branch won't reach prod soon:
+  **ship that one rule as a hotfix** (it is self-contained), and look in prod `users` for anyone with a role who shouldn't.
+- Triggers changed path (`_apps/arcoiris/x/{id}` → `_apps/{tenantId}/x/{id}`). Watch the first prod deploy of this: every
+  KidClub trigger is updated in place.
+- The dev deploy of the NoisySource functions fails on this PR for a reason that isn't this PR's: the deployer can't
+  read `TESLA_CLIENT_SECRET` in `noisysource-dev`.
+
 ## 🚀 2026-11-18: camps (#158, #162) and the timesheets removal (#161) are in prod (promotion #159). `main` = `staging`
 
 #161 and #162 merged into `staging`, then #159 promoted `staging` → `main`: prod deploy green before the merge and

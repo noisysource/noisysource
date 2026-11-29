@@ -9,6 +9,7 @@ import { col } from '../../lib/db';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { normalizeEmail } from '../../lib/utils';
+import { useBrand } from '../../contexts/TenantContext';
 
 interface EmailLinkedSub {
   id: string;
@@ -55,6 +56,7 @@ const campStatusClass: Record<string, string> = {
 };
 
 export default function MySubscriptionsPage() {
+  const brand = useBrand();
   const user = useUser();
   const [family, setFamily] = useState<Family | null>(null);
   const [childSubs, setChildSubs] = useState<ChildSubs[]>([]);
@@ -150,7 +152,7 @@ export default function MySubscriptionsPage() {
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
             <h2 className="font-semibold text-gray-900">Transporte Escolar</h2>
-            <p className="text-sm text-gray-500">Inscrições de transporte geridas pelo Arco-Íris</p>
+            <p className="text-sm text-gray-500">Inscrições de transporte geridas por {brand.shortName}</p>
           </div>
           <div className="divide-y divide-gray-100">
             {emailSubs.map(sub => {

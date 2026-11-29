@@ -2,6 +2,9 @@ import { useUser } from '@shared/hooks';
 import { useNavigate, Link } from 'react-router-dom';
 import { logout } from '@shared/firebase/auth';
 import { auth } from '../lib/firebase';
+import { isTenantStaff } from '@shared/lib/tenant';
+import { TENANT_ID } from '../lib/tenant';
+import { useBrand } from '../contexts/TenantContext';
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -10,6 +13,7 @@ interface HeaderProps {
 export default function Header({ onMenuClick }: HeaderProps) {
   const user = useUser();
   const navigate = useNavigate();
+  const brand = useBrand();
 
   const handleLogout = async () => {
     await logout(auth);
@@ -30,13 +34,13 @@ export default function Header({ onMenuClick }: HeaderProps) {
             </svg>
           </button>
         )}
-        <Link to="/" className="text-lg font-bold text-pink-700">Arco-Íris da Pequenada</Link>
+        <Link to="/" className="text-lg font-bold text-pink-700">{brand.name}</Link>
       </div>
 
       {user ? (
         <div className="flex items-center gap-3">
           <span className="hidden sm:block text-sm text-gray-600 max-w-[160px] truncate">{user.name || user.email}</span>
-          {user.roles?.rainbowAdmin && (
+          {isTenantStaff(user, TENANT_ID) && (
             <button
               onClick={() => navigate('/admin')}
               className="text-xs bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1 rounded-lg hover:bg-purple-200"

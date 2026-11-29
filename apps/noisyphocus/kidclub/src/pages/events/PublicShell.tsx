@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useUser } from '@shared/hooks';
+import { useBrand } from '../../contexts/TenantContext';
 
 /** Frame of the public event pages (/eventos...): no login needed, same look as the landing page. */
 export default function PublicShell({ children, back }: { children: ReactNode; back?: { to: string; label: string } }) {
+  const brand = useBrand();
   const user = useUser();
   return (
     <div className="font-fredoka min-h-screen bg-gradient-to-b from-pink-50 to-white text-gray-800">
       <header className="flex items-center justify-between gap-3 px-4 py-3 max-w-3xl mx-auto">
         <Link to="/" className="flex items-center gap-2 min-w-0">
-          <img src="/logo.png" alt="" className="h-9 w-9 object-contain shrink-0" />
-          <span className="font-bold text-pink-600 truncate">Arco-Íris da Pequenada</span>
+          {brand.logoUrl && <img src={brand.logoUrl} alt="" className="h-9 w-9 object-contain shrink-0" />}
+          <span className="font-bold text-pink-600 truncate">{brand.name}</span>
         </Link>
         <Link
           to={user ? '/client' : '/login'}

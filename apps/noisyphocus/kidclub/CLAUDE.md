@@ -21,9 +21,21 @@ Public-facing website for **KidClub** (Arco-Íris da Pequenada), owned by **Nois
 | Frontend | React + Vite, TypeScript |
 | Styling | Tailwind CSS |
 | Backend | Firebase Cloud Functions (shared `/functions`) |
-| Database | Firestore (`(default)` database, scoped under `_apps/arcoiris/`) |
+| Database | Firestore (`(default)` database, scoped under `_apps/{tenantId}/`; Arco-Íris is `_apps/arcoiris/`) |
 | Auth | Firebase Auth (admin users only) |
 | Hosting | Firebase Hosting |
+
+## Several companies (since 2026-11-29, not in prod yet)
+KidClub is becoming a platform for several kids' companies; Arco-Íris da Pequenada is the first. One app, one
+deployment; a company ("tenant") has an id and its data is `_apps/{tenantId}/...` (`_apps/arcoiris` for Arco-Íris).
+- The app: `src/lib/tenant.ts` (`TENANT_ID`, from `?empresa=<id>`), `useBrand()` for anything that names the company.
+  **Never write "Arco-Íris", its email or address in a page**: read `useBrand()`. Never build a `_apps/...` path by hand:
+  use `col()` / `docRef()` (`lib/db.ts`), and `callable()` for functions (it sends the company).
+- Functions: `functions/src/kidclub/tenant.ts`. Use `onTenantCall`, `onTenantDocument*` with `tenantPath(...)`,
+  `onTenantSchedule`, `appCol()`, `isStaff()`. Never name a company in business code.
+- Rules: every rule in the `_apps/{tenantId}` block starts with `isTenant(tenantId)`; staff is `isTenantAdmin(tenantId)`.
+  `pnpm test:rules:tenants` after any rules change.
+- Vendus, EasyPay and Gmail are Arco-Íris's accounts; `assertExternalCallsAllowed` refuses them for any other company.
 
 ## Firebase
 - Dev project: `kidclub-dev` (NoisySource Dev) → site `kidclub-dev-arcoiris`

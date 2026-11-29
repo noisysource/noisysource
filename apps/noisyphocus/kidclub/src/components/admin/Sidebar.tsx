@@ -1,6 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useUser } from '@shared/hooks';
 import SidebarSection from './SidebarSection';
+import { useBrand } from '../../contexts/TenantContext';
 
 function SidebarNavLink({ to, children }: { to: string; children: React.ReactNode }) {
   return (
@@ -16,6 +17,7 @@ function SidebarNavLink({ to, children }: { to: string; children: React.ReactNod
 }
 
 export default function Sidebar() {
+  const brand = useBrand();
   const user = useUser();
 
   if (!user) return null;
@@ -23,10 +25,15 @@ export default function Sidebar() {
   return (
     <aside className="w-64 bg-white border-r border-gray-200 p-4 font-[Fredoka]">
       <div className="mb-8 text-center">
-        <h1 className="text-2xl font-bold text-gray-800">Arco-Íris</h1>
+        <h1 className="text-2xl font-bold text-gray-800">{brand.shortName}</h1>
         <p className="text-sm text-gray-500">Painel de Administração</p>
       </div>
       <nav className="space-y-4">
+        {user.roles?.owner && (
+          <Link to="/plataforma" className="block py-2 px-4 rounded-md bg-amber-50 text-amber-900 text-sm font-medium hover:bg-amber-100">
+            🏢 Empresas (plataforma)
+          </Link>
+        )}
         <SidebarSection title="📋 Inscrições" defaultOpen>
           <SidebarNavLink to="/admin/subscriptions">👨‍👩‍👧 Famílias e inscrições</SidebarNavLink>
         </SidebarSection>

@@ -1,6 +1,8 @@
 import { Routes, Route, BrowserRouter, Navigate } from 'react-router-dom';
 import { ImpersonationProvider } from './contexts/ImpersonationContext';
 import { ProtectRoute } from '@shared/ProtectedRoute';
+import { TenantAdminRoute } from './components/TenantAdminRoute';
+import CompaniesPage from './pages/platform/CompaniesPage';
 import NotAuthorizedPage from './pages/NotAuthorizedPage';
 import LandingPage from './pages/LandingPage';
 import { PublicPartyRequestPage, PublicPartyBookingPage } from './pages/public/PublicPartyPages';
@@ -68,13 +70,16 @@ export default function App() {
         <Route path="/eventos/inscricao/:registrationId" element={<RegistrationPage />} />
         <Route path="/eventos/:eventId" element={<EventSignupPage />} />
 
+        {/* The platform's owner: the companies */}
+        <Route path="/plataforma" element={<ProtectRoute requiredRole={Role.Owner}><CompaniesPage /></ProtectRoute>} />
+
         {/* Admin */}
         <Route
           path="/admin"
           element={
-            <ProtectRoute requiredRole={Role.RainbowAdmin}>
+            <TenantAdminRoute>
               <AdminLayout />
-            </ProtectRoute>
+            </TenantAdminRoute>
           }
         >
           <Route index element={<Navigate to="/admin/subscriptions" replace />} />

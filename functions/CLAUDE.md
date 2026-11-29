@@ -38,13 +38,14 @@ Source files in `src/`:
 - Use **callable functions** for app-triggered logic
 - Use **background triggers** (Firestore) for reactive logic
 - Env config via Firebase environment variables, never hardcoded
+- **KidClub functions run for a company** (since 2026-11-29): declare them with `onTenantCall`, `onTenantDocumentCreated/Updated/Written` on a `tenantPath("collection/{id}")`, or `onTenantSchedule` (all in `src/kidclub/tenant.ts`), reach data through `appCol()`, check staff with `isStaff()`. Never write `_apps/arcoiris` or `roles.rainbowAdmin` in a function.
 
 ---
 
 ## Firestore
 - Security rules are centralised — review on every change involving new collections
 - Single `(default)` database per project — all apps share it, scoped by collection prefix
-- KidClub: `_apps/arcoiris/{collection}` — FinHub: `finances_entities/{entityId}/{collection}`
+- KidClub: `_apps/{tenantId}/{collection}` (Arco-Íris is `arcoiris`; the other companies are listed in `tenants/{id}`) — FinHub: `finances_entities/{entityId}/{collection}`
 - FinHub can query KidClub collections directly for financial management
 
 ---

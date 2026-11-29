@@ -10,6 +10,7 @@ import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { isValidNif, normalizeNif } from '../../lib/nif';
 import { reportClientError } from '../../lib/clientErrors';
 import { adhocEventService, fmtDay, fmtTime, fmtEur, lisbonToday, eventClosedReason, callableMessage } from '../../services/adhocEventService';
+import { useBrand } from '../../contexts/TenantContext';
 
 interface FamilyInfo { id: string; name: string; email: string; phone: string }
 interface GuestChild { name: string; birthDate: string; healthNotes: string }
@@ -24,6 +25,7 @@ const inputCls = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm foc
  * it on the monthly bill; anyone else is a guest and pays now by MB WAY.
  */
 export default function EventSignupPage() {
+  const brand = useBrand();
   const { eventId = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -309,7 +311,7 @@ export default function EventSignupPage() {
           <section className="space-y-2 text-sm text-gray-700">
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" checked={photoConsent} onChange={e => setPhotoConsent(e.target.checked)} className="mt-1 accent-pink-600" />
-              <span>Autorizo fotografias da(s) criança(s) durante o evento, para partilha com as famílias e nas redes do Arco-Íris.</span>
+              <span>Autorizo fotografias da(s) criança(s) durante o evento, para partilha com as famílias e nas redes de {brand.shortName}.</span>
             </label>
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} className="mt-1 accent-pink-600" />

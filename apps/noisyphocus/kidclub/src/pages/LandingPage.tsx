@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import SocialShare from '../components/SocialShare';
 import UpcomingEventsBanner from './events/UpcomingEventsBanner';
+import { useBrand } from '../contexts/TenantContext';
 
 export default function LandingPage() {
+  const brand = useBrand();
   const [lang, setLang] = useState<'pt' | 'en'>('pt');
 
   const pt = lang === 'pt';
@@ -69,8 +71,8 @@ export default function LandingPage() {
 
       {/* Hero */}
       <section className="text-center py-12 px-4 bg-gradient-to-r from-pink-100 to-blue-100">
-        <img src="/logo.png" alt="Logo" className="h-20 mx-auto mb-4 object-contain" />
-        <h1 className="text-4xl font-bold mb-3 text-pink-600">Arco-Íris da Pequenada</h1>
+        {brand.logoUrl && <img src={brand.logoUrl} alt="Logo" className="h-20 mx-auto mb-4 object-contain" />}
+        <h1 className="text-4xl font-bold mb-3 text-pink-600">{brand.name}</h1>
         <p className="text-lg text-gray-700 mb-8 max-w-xl mx-auto">
           {pt
             ? 'Educação, diversão e momentos felizes para crianças em Coimbra.'
@@ -153,11 +155,11 @@ export default function LandingPage() {
         </h2>
         <p className="mb-1">
           Email:{' '}
-          <a href="mailto:geral.arcoirisdapequenada@gmail.com" className="text-pink-600 underline hover:text-pink-800">
-            geral.arcoirisdapequenada@gmail.com
+          <a href={`mailto:${brand.email}`} className="text-pink-600 underline hover:text-pink-800">
+            {brand.email}
           </a>
         </p>
-        <p className="text-gray-700">Coimbra – Avenida da Guarda Inglesa, Lote E</p>
+        <p className="text-gray-700">{[brand.city, brand.address].filter(Boolean).join(' – ')}</p>
       </section>
 
       {/* Legal */}
@@ -199,7 +201,7 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="text-center text-xs text-gray-500 py-6 bg-gray-100">
         <div className="flex flex-col items-center space-y-3">
-          <SocialShare url="https://your-website-url.com" title="Arco-Íris da Pequenada" />
+          <SocialShare url="https://your-website-url.com" title={brand.name} />
           <div className="flex gap-4">
             <Link to="/privacy" className="underline hover:text-gray-700">
               {pt ? 'Política de Privacidade' : 'Privacy Policy'}
@@ -208,7 +210,7 @@ export default function LandingPage() {
               {pt ? 'Termos e Condições' : 'Terms & Conditions'}
             </Link>
           </div>
-          <p>© {new Date().getFullYear()} Arco-Íris da Pequenada · NIF 518942120</p>
+          <p>© {new Date().getFullYear()} {brand.name}{brand.nif && ` · NIF ${brand.nif}`}</p>
         </div>
       </footer>
     </div>

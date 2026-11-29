@@ -2,6 +2,18 @@
 
 _Last updated: 2026-11-29, branch `agent/kidclub-platform`._
 
+## 2026-11-29, later: this app is the demonstration, not the product
+Renato decided the same day that the real multi-company platform is the existing KidClub app
+(`apps/noisyphocus/kidclub`, same PR; its STATUS.md has the plan in four steps). This app stays as
+the demonstration to show interested companies, and as the source of the comparison flow, the
+feature switches and the plans, to be brought into KidClub in step 4. Don't grow it into a second
+product.
+
+Since then: the rules test passes in CI (workflow "Rules tests"). The dev deploy of the NoisySource
+functions fails, not because of this app: the deployer can't read `TESLA_CLIENT_SECRET` in
+`noisysource-dev`. Until that is fixed `platformCreateBooking` isn't on dev, so a signed-in booking
+fails there; the browser demonstration is unaffected.
+
 ## Done (in this branch, not merged)
 - First working version of the multi-company platform: the parent flow (service → request →
   options with prices → booking → my bookings), the company back office (bookings, offers with
@@ -19,9 +31,7 @@ _Last updated: 2026-11-29, branch `agent/kidclub-platform`._
   tests, and the whole demonstration walked in Chrome at phone and tablet size (book as a parent,
   confirm as the company, see it on the plan's fee and on the owner's side; no console errors;
   no horizontal scroll at 390 px).
-- **Not run: `pnpm test:rules:platform`.** The session that wrote the rules couldn't download the
-  Firestore emulator. Run it before trusting the rules; if a check fails, the rules are wrong,
-  not the test (each check is a sentence about who may do what).
+- `pnpm test:rules:platform` passes in CI (it couldn't be run where the rules were written).
 - **Not tried: the Firestore side of the app** (`firestoreStore.ts`, sign-in, the callable). It
   type-checks; nobody has clicked through it signed in.
 
