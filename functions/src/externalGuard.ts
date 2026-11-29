@@ -11,6 +11,8 @@
 // account and receive test invoices. That is refused too.
 //
 // Gmail has no sandbox, so it stays prod-only.
+import { currentTenant, isDefaultTenant } from "./kidclub/tenant";
+
 const PROJECT_ID = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
 const ALLOWED_PROJECT = "rainbow-prod-2454b";
 
@@ -24,6 +26,12 @@ export function isSandbox(system: string): boolean {
 }
 
 export function assertExternalCallsAllowed(system: string): void {
+  // The Vendus, EasyPay and Gmail accounts are Arco-Íris's. Until another
+  // company has accounts of its own, nothing of that company's may reach them:
+  // it would be invoiced, charged or emailed in Arco-Íris's name.
+  if (!isDefaultTenant()) {
+    throw new Error(`[external-guard] Blocked a ${system} call for company "${currentTenant()}": it has no ${system} account of its own yet.`);
+  }
   const sandbox = isSandbox(system);
   if (PROJECT_ID === ALLOWED_PROJECT) {
     if (sandbox) {

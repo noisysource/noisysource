@@ -1,0 +1,64 @@
+# Runs the Firestore rules tests (scripts/rules-tests/) in the emulator.
+#
+# The rules decide who reads which family's data, and since 2026-11-29 which
+# company's. Until this workflow they were only ever tested by hand
+# (`pnpm test:rules:*`, needs Java), so a rules change could reach dev, and
+# then prod, with nobody having run them. No cloud access: the emulator runs
+# the repo's rules files against a project that doesn't exist (demo-*).
+name: Rules tests
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - 'firestore.rules'
+      - 'firebase/noisysource/firestore.rules'
+      - 'scripts/rules-tests/**'
+      - '.github/workflows/rules-tests.yml'
+      - 'package.json'
+  workflow_dispatch:
+
+concurrency:
+  group: rules-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: 'Firestore rules: ${{ matrix.suite.name }}'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - { name: 'KidClub companies (tenants)', script: 'test:rules:tenants' }
+          - { name: 'KidClub parent portal', script: 'test:rules' }
+          - { name: 'KidClub one-off events', script: 'test:rules:adhoc-events' }
+          - { name: 'KidClub client errors', script: 'test:rules:client-errors' }
+          - { name: 'KidClub client events', script: 'test:rules:client-events' }
+          - { name: 'KidClub platform', script: 'test:rules:platform' }
+          - { name: 'Domotics', script: 'test:rules:domotics' }
+          - { name: 'Tasks', script: 'test:rules:tasks' }
+          - { name: 'FinHub', script: 'test:rules:finhub' }
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # version: packageManager in root package.json
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Set up Java (the emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+      - name: Run ${{ matrix.suite.script }}
+        run: pnpm run ${{ matrix.suite.script }}

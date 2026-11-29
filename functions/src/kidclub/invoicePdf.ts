@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { isStaffUid, onTenantCall } from "./tenant";
+import { HttpsError } from "firebase-functions/v2/https";
 import { appCol } from "./db";
 import { getDocumentPdf } from "./vendus";
 import { canAccessBilling, invoicePdfFilename, dayKey, DAILY_VENDUS_PDF_CAP, MAX_CACHEABLE_PDF_BYTES } from "./invoicePdfLogic";
@@ -34,7 +35,7 @@ async function reserveVendusCall(): Promise<void> {
  * Served from the Firestore cache when present; otherwise fetched from Vendus
  * once (single attempt, 15s timeout, daily cap) and cached.
  */
-export const getInvoicePdf = onCall(
+export const getInvoicePdf = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["VENDUS_API_KEY"] },
   async (request) => {
     const uid = request.auth?.uid ?? "";
@@ -60,8 +61,7 @@ export const getInvoicePdf = onCall(
       allowed = canAccessBilling({ uid, familyPrimaryUserId: fam?.primaryContact?.userId });
     }
     if (!allowed && uid) {
-      const roles = (await db.collection("users").doc(uid).get()).data()?.roles;
-      allowed = canAccessBilling({ uid, roles });
+      allowed = canAccessBilling({ uid, staff: await isStaffUid(uid) });
     }
     if (!allowed) throw new HttpsError("permission-denied", "Unauthorized");
 

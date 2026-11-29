@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { currentTenant, onTenantDocumentCreated, tenantPath } from "./kidclub/tenant";
+
 import { google } from "googleapis";
 import { assertExternalCallsAllowed } from "./externalGuard";
 
@@ -100,11 +101,11 @@ function encodeRFC822({
   return Buffer.from(body).toString("base64url");
 }
 
-export const sendEmailFromOutbox = onDocumentCreated(
+export const sendEmailFromOutbox = onTenantDocumentCreated(
   // One email per instance: a campaign creates all its outbox docs at once, and
   // at the default concurrency they piled into 256 MiB instances and were
   // OOM-killed mid-send (2026-10-01), leaving emails stuck in "processing".
-  { document: "_apps/arcoiris/emailOutbox/{id}", region: "europe-west3", memory: "512MiB", concurrency: 1 },
+  { document: tenantPath("emailOutbox/{id}"), region: "europe-west3", memory: "512MiB", concurrency: 1 },
   async (event) => {
     const snap = event.data;
     if (!snap) return;
@@ -141,7 +142,7 @@ export const sendEmailFromOutbox = onDocumentCreated(
       assertExternalCallsAllowed("Gmail send");
 
       // Optional kill switch
-      const globalsDoc = await db.doc("_apps/arcoiris/settings/globals").get();
+      const globalsDoc = await db.doc(`_apps/${currentTenant()}/settings/globals`).get();
       const globals = globalsDoc.data() ?? {};
 
       if (globals.emailsEnabled === false) {
@@ -153,7 +154,7 @@ export const sendEmailFromOutbox = onDocumentCreated(
       // mistaken campaign). Well under Workspace's own ~2000/day. Over the cap
       // the email fails visibly and can be resent from the admin history.
       const since = admin.firestore.Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000);
-      const sentLastDay = (await db.collection("_apps/arcoiris/emailOutbox")
+      const sentLastDay = (await db.collection(`_apps/${currentTenant()}/emailOutbox`)
         .where("sentAt", ">=", since).count().get()).data().count;
       if (sentLastDay >= DAILY_SEND_CAP) {
         await snap.ref.update({ status: "error", error: `Daily cap reached (${DAILY_SEND_CAP} emails in 24h). Resend later.` });
@@ -163,7 +164,7 @@ export const sendEmailFromOutbox = onDocumentCreated(
 
       const senderEmail = globals.senderEmail as string | undefined;
       if (!senderEmail) {
-        throw new Error("`senderEmail` is not configured in _apps/arcoiris/settings/globals document.");
+        throw new Error(`\`senderEmail\` is not configured in _apps/${currentTenant()}/settings/globals document.`);
       }
 
       // Auth

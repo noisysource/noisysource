@@ -16,15 +16,19 @@ export interface AccessInput {
   billingUserId?: string | null;
   familyPrimaryUserId?: string | null;
   roles?: Record<string, unknown> | null;
+  /** Staff of the bill's company, already decided by the caller (isStaff in
+   *  tenant.ts). When given, it replaces the `roles` check. */
+  staff?: boolean;
 }
 
 /** The bill's own user, the family's primary contact, or staff (owner /
  *  rainbowAdmin — covers admin impersonation, where the caller's uid is the
  *  admin's, not the family's). */
-export function canAccessBilling({ uid, billingUserId, familyPrimaryUserId, roles }: AccessInput): boolean {
+export function canAccessBilling({ uid, billingUserId, familyPrimaryUserId, roles, staff }: AccessInput): boolean {
   if (!uid) return false;
   if (billingUserId && billingUserId === uid) return true;
   if (familyPrimaryUserId && familyPrimaryUserId === uid) return true;
+  if (staff !== undefined) return staff;
   return !!(roles?.owner || roles?.rainbowAdmin);
 }
 

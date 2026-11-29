@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
-import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { isStaff, onTenantCall, onTenantDocumentWritten, tenantPath } from "./tenant";
+import { onRequest, HttpsError } from "firebase-functions/v2/https";
+
 import { createInvoice, createOrUpdateClient, findOrCreateClientByNif, VendusDocument, VendusLineItem, VendusClient, PRODUCT_STUDY, PRODUCT_TRANSPORT, PRODUCT_ENROLLMENT_FEE, PRODUCT_INSURANCE, PAYMENT_METHOD_MULTIBANCO, PAYMENT_METHOD_TRANSFERENCIA } from "./vendus";
 import { createMbwayPayment, createMultibancoPayment, createCardPayment, EasypayWebhookPayload } from "./easypay";
 import { appCol } from "./db";
@@ -774,14 +775,14 @@ async function buildBillingRecord(
   return { id: billingRef.id, newlyBilledEnrollmentFeeSubs: dryRun ? [] : newlyBilledEnrollmentFeeSubs };
 }
 
-export const sendBillingNotice = onCall(
+export const sendBillingNotice = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new Error("Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    if (!roles.owner && !roles.rainbowAdmin) throw new Error("Unauthorized");
+    const staffUser = userDoc.data();
+    if (!isStaff(staffUser)) throw new Error("Unauthorized");
 
     const { billingId } = request.data ?? {};
     if (!billingId) throw new Error("billingId required");
@@ -859,7 +860,7 @@ async function assertEarlierMonthsPaid(billingId: string, billing: FirebaseFires
 
 // ── Client initiates MBWay payment ───────────────────────────────────────────
 
-export const initiateMbwayPayment = onCall(
+export const initiateMbwayPayment = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
     const uid = request.auth?.uid;
@@ -942,7 +943,7 @@ export async function startMbwayPayment(
 
 // ── Client initiates Multibanco payment ──────────────────────────────────────
 
-export const initiateMultibancoPayment = onCall(
+export const initiateMultibancoPayment = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
     const uid = request.auth?.uid;
@@ -986,7 +987,7 @@ export const initiateMultibancoPayment = onCall(
 
 // ── Client initiates card payment ─────────────────────────────────────────────
 
-export const initiateCardPayment = onCall(
+export const initiateCardPayment = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
     const uid = request.auth?.uid;
@@ -1169,7 +1170,7 @@ export const easypayWebhook = onRequest(
 // returns the existing bill, or creates it through the same helper (one bill
 // per booking either way, see ensurePartyDeposit).
 
-export const createPartyDeposit = onCall(
+export const createPartyDeposit = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
@@ -1190,8 +1191,8 @@ export const createPartyDeposit = onCall(
         .limit(1)
         .get();
       if (famSnap.empty || famSnap.docs[0].id !== booking.familyId) {
-        const roles = (await db.collection("users").doc(uid).get()).data()?.roles ?? {};
-        if (!roles.owner && !roles.rainbowAdmin) throw new HttpsError("permission-denied", "Unauthorized");
+        const staffUser = (await db.collection("users").doc(uid).get()).data();
+        if (!isStaff(staffUser)) throw new HttpsError("permission-denied", "Unauthorized");
       }
     }
 
@@ -1208,14 +1209,14 @@ export const createPartyDeposit = onCall(
 
 // ── Admin: retry Vendus invoice for a paid billing record ────────────────────
 
-export const retryVendusInvoice = onCall(
+export const retryVendusInvoice = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["VENDUS_API_KEY", "VENDUS_REGISTER_ID"] },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    if (!roles.owner && !roles.rainbowAdmin) throw new HttpsError("permission-denied", "Unauthorized");
+    const staffUser = userDoc.data();
+    if (!isStaff(staffUser)) throw new HttpsError("permission-denied", "Unauthorized");
 
     const { billingId, force } = request.data ?? {};
     if (!billingId) throw new HttpsError("invalid-argument", "billingId required");
@@ -1254,14 +1255,14 @@ export const retryVendusInvoice = onCall(
 // still records it (or flags a duplicate). Transaction: never reset a bill the
 // webhook has just marked paid.
 
-export const resetStuckPayment = onCall(
+export const resetStuckPayment = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    if (!roles.owner && !roles.rainbowAdmin) throw new HttpsError("permission-denied", "Unauthorized");
+    const staffUser = userDoc.data();
+    if (!isStaff(staffUser)) throw new HttpsError("permission-denied", "Unauthorized");
 
     const { billingId } = request.data ?? {};
     if (!billingId) throw new HttpsError("invalid-argument", "billingId required");
@@ -1294,7 +1295,7 @@ export const resetStuckPayment = onCall(
 
 // ── Set family payment method ─────────────────────────────────────────────────
 
-export const setPaymentMethod = onCall(
+export const setPaymentMethod = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
@@ -1517,14 +1518,14 @@ export async function autoCreateBillingSchedule(familyId: string): Promise<void>
 
 // ── Backfill billing schedules for all existing active subscriptions ──────────
 
-export const backfillBillingSchedules = onCall(
+export const backfillBillingSchedules = onTenantCall(
   { region: "europe-west3", invoker: "public", timeoutSeconds: 120 },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new Error("Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    if (!roles.owner && !roles.rainbowAdmin) throw new Error("Unauthorized");
+    const staffUser = userDoc.data();
+    if (!isStaff(staffUser)) throw new Error("Unauthorized");
 
     const [groups, configs] = await Promise.all([getActiveSubs(), loadBillingConfigs()]);
     let created = 0, updated = 0, skipped = 0, cancelled = 0, failed = 0;
@@ -1641,8 +1642,8 @@ export const backfillBillingSchedules = onCall(
 // autoCreateBillingSchedule() re-queries current subscription state itself,
 // so it's naturally idempotent here — a create, an unrelated field edit, and
 // a status change all converge on the same recomputed result.
-export const onStudyroomBillingSync = onDocumentWritten(
-  { document: "_apps/arcoiris/studyroom/{entryId}", region: "europe-west3" },
+export const onStudyroomBillingSync = onTenantDocumentWritten(
+  { document: tenantPath("studyroom/{entryId}"), region: "europe-west3" },
   async (event) => {
     const after = event.data?.after?.data();
     if (!after) return; // deleted
@@ -1652,8 +1653,8 @@ export const onStudyroomBillingSync = onDocumentWritten(
   }
 );
 
-export const onTransportBillingSync = onDocumentWritten(
-  { document: "_apps/arcoiris/transportationSubscriptions/{subId}", region: "europe-west3" },
+export const onTransportBillingSync = onTenantDocumentWritten(
+  { document: tenantPath("transportationSubscriptions/{subId}"), region: "europe-west3" },
   async (event) => {
     const after = event.data?.after?.data();
     if (!after) return; // deleted
@@ -1679,8 +1680,8 @@ export const onTransportBillingSync = onDocumentWritten(
 // reservationEvents.ts always sets correctly — unlike the old
 // eventModifications collection, whose four separate client write sites
 // didn't all populate familyId consistently.
-export const onReservationEventBillingSync = onDocumentWritten(
-  { document: "_apps/arcoiris/reservationEvents/{eventId}", region: "europe-west3" },
+export const onReservationEventBillingSync = onTenantDocumentWritten(
+  { document: tenantPath("reservationEvents/{eventId}"), region: "europe-west3" },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -1696,8 +1697,8 @@ export const onReservationEventBillingSync = onDocumentWritten(
 // too: confirming or cancelling it, or moving it to another month, recomputes
 // that family's bills, which pick its lines up in fetchEventLines. Pay-now
 // registrations have their own bill and never touch the monthly ones.
-export const onAdhocRegistrationBillingSync = onDocumentWritten(
-  { document: "_apps/arcoiris/adhocEventRegistrations/{registrationId}", region: "europe-west3" },
+export const onAdhocRegistrationBillingSync = onTenantDocumentWritten(
+  { document: tenantPath("adhocEventRegistrations/{registrationId}"), region: "europe-west3" },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();

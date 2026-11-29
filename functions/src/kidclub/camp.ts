@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { isStaff, onTenantCall, onTenantDocumentUpdated, onTenantSchedule, tenantPath } from "./tenant";
+import { HttpsError } from "firebase-functions/v2/https";
+
 import { appCol } from "./db";
 import {
   alreadySignedUpDays, campAmounts, firmPerDay, fmtDatePt, holdExpiry, incompleteWeeks, isWeekType, planSignup, reminderDue,
@@ -19,8 +19,8 @@ const APP_URL = "https://kidclub.pt";
 
 async function isAdmin(uid: string): Promise<boolean> {
   const userDoc = await db.collection("users").doc(uid).get();
-  const roles = userDoc.data()?.roles ?? {};
-  return !!(roles.owner || roles.rainbowAdmin);
+  const staffUser = userDoc.data();
+  return isStaff(staffUser);
 }
 
 // ── Email template ─────────────────────────────────────────────────────────────
@@ -220,7 +220,7 @@ async function syncWaitlistOffers(campId: string): Promise<void> {
  * and a single-day one, each "pending" with a deposit bill and a hold, and a
  * "waitlisted" one for the days without a seat.
  */
-export const createCampSubscription = onCall(
+export const createCampSubscription = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
@@ -372,7 +372,7 @@ export const createCampSubscription = onCall(
  * Per day of a camp, for the parents' page (they can't read other families'
  * sign-ups): seats taken, seats a whole week can't take, and people waiting.
  */
-export const getCampAvailability = onCall(
+export const getCampAvailability = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Unauthenticated");
@@ -394,8 +394,8 @@ export const getCampAvailability = onCall(
  * and flagged overCapacity for the admin. Paid on a cancelled sign-up: flagged
  * for a refund.
  */
-export const onCampDepositPaid = onDocumentUpdated(
-  { document: "_apps/arcoiris/billing/{billingId}", region: "europe-west3" },
+export const onCampDepositPaid = onTenantDocumentUpdated(
+  { document: tenantPath("billing/{billingId}"), region: "europe-west3" },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -521,7 +521,7 @@ async function processUnpaidCampSignups(): Promise<void> {
 
 // ── confirmCampSubscription ────────────────────────────────────────────────────
 
-export const confirmCampSubscription = onCall(
+export const confirmCampSubscription = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
@@ -596,7 +596,7 @@ export const confirmCampSubscription = onCall(
 
 // ── cancelCampSubscription ─────────────────────────────────────────────────────
 
-export const cancelCampSubscription = onCall(
+export const cancelCampSubscription = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
@@ -664,7 +664,7 @@ export const cancelCampSubscription = onCall(
 
 // ── createCampBalanceBillings (scheduled) ─────────────────────────────────────
 
-export const createCampBalanceBillings = onSchedule(
+export const createCampBalanceBillings = onTenantSchedule(
   { schedule: "0 9 * * *", timeZone: "Europe/Lisbon", region: "europe-west3" },
   async () => {
     // Same daily run (no second Cloud Scheduler job): reminders and the waiting list for unpaid sign-ups.

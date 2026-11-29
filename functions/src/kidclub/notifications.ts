@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { onTenantDocumentCreated, onTenantDocumentUpdated, tenantPath } from "./tenant";
+
 import { appCol } from "./db";
 
 if (!admin.apps.length) admin.initializeApp();
@@ -106,8 +107,8 @@ function buildRejectionEmail(childName: string, serviceType: string, reason: str
 
 // ── Triggers ──────────────────────────────────────────────────────────────────
 
-export const onStudyroomCreated = onDocumentCreated(
-  { document: "_apps/arcoiris/studyroom/{entryId}", region: "europe-west3" },
+export const onStudyroomCreated = onTenantDocumentCreated(
+  { document: tenantPath("studyroom/{entryId}"), region: "europe-west3" },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
@@ -119,8 +120,8 @@ export const onStudyroomCreated = onDocumentCreated(
   },
 );
 
-export const onTransportCreated = onDocumentCreated(
-  { document: "_apps/arcoiris/transportationSubscriptions/{subId}", region: "europe-west3" },
+export const onTransportCreated = onTenantDocumentCreated(
+  { document: tenantPath("transportationSubscriptions/{subId}"), region: "europe-west3" },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
@@ -132,8 +133,8 @@ export const onTransportCreated = onDocumentCreated(
   },
 );
 
-export const onStudyroomStatusNotify = onDocumentUpdated(
-  { document: "_apps/arcoiris/studyroom/{entryId}", region: "europe-west3" },
+export const onStudyroomStatusNotify = onTenantDocumentUpdated(
+  { document: tenantPath("studyroom/{entryId}"), region: "europe-west3" },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -162,8 +163,8 @@ export const onStudyroomStatusNotify = onDocumentUpdated(
   },
 );
 
-export const onTransportStatusNotify = onDocumentUpdated(
-  { document: "_apps/arcoiris/transportationSubscriptions/{subId}", region: "europe-west3" },
+export const onTransportStatusNotify = onTenantDocumentUpdated(
+  { document: tenantPath("transportationSubscriptions/{subId}"), region: "europe-west3" },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -216,8 +217,8 @@ function buildNewCampSubscriptionAdminEmail(data: FirebaseFirestore.DocumentData
   return emailWrapper("Nova inscrição — Campos", body);
 }
 
-export const onCampSubscriptionCreated = onDocumentCreated(
-  { document: "_apps/arcoiris/campSubscriptions/{id}", region: "europe-west3" },
+export const onCampSubscriptionCreated = onTenantDocumentCreated(
+  { document: tenantPath("campSubscriptions/{id}"), region: "europe-west3" },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;

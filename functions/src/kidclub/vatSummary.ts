@@ -1,5 +1,6 @@
-import { onCall } from "firebase-functions/v2/https";
+
 import { listDocuments, getDocumentFull } from "./vendus";
+import { onTenantCall } from "./tenant";
 
 const BATCH_SIZE = 20;
 
@@ -13,7 +14,7 @@ async function batchedDetails(ids: number[]) {
   return results;
 }
 
-export const getKidclubVatSummary = onCall(
+export const getKidclubVatSummary = onTenantCall(
   {
     region: "europe-west3",
     secrets: ["VENDUS_API_KEY", "VENDUS_REGISTER_ID"],

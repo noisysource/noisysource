@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onTenantCall } from "./tenant";
+import { HttpsError } from "firebase-functions/v2/https";
 import { appCol } from "./db";
 import { ensurePartyDeposit } from "./partyDeposit";
 import { startMbwayPayment } from "./billing";
@@ -82,7 +83,7 @@ async function familyForRequest(req: { parentName: string; email: string; phone:
 
 // ── Public request ───────────────────────────────────────────────────────────
 
-export const requestPartyBooking = onCall(
+export const requestPartyBooking = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const data = request.data ?? {};
@@ -157,7 +158,7 @@ export const requestPartyBooking = onCall(
 
 // ── Booking page behind the link ─────────────────────────────────────────────
 
-export const getPartyBookingByLink = onCall(
+export const getPartyBookingByLink = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const { bookingId, booking } = await bookingFromLink(request.data);
@@ -166,7 +167,7 @@ export const getPartyBookingByLink = onCall(
   },
 );
 
-export const payPartyDepositByLink = onCall(
+export const payPartyDepositByLink = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
     const { bookingId, booking } = await bookingFromLink(request.data);

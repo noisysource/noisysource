@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onTenantSchedule } from "./tenant";
+
 import { appCol } from "./db";
 import { ADMIN_EMAIL } from "./notifications";
 import { buildDigest, parentFacing, ClientErrorReport } from "./clientErrorsDigestLogic";
@@ -9,7 +10,7 @@ const READ_LIMIT = 500; // one bounded read per day, whatever the volume
 
 // Daily email to the admin listing parent actions that failed in the last 24h
 // (written by the app's src/lib/clientErrors.ts). Sends nothing on a quiet day.
-export const clientErrorsDigest = onSchedule(
+export const clientErrorsDigest = onTenantSchedule(
   { schedule: "0 8 * * *", timeZone: "Europe/Lisbon", region: "europe-west3" },
   async () => {
     const since = admin.firestore.Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000);

@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onTenantDocumentWritten, tenantPath } from "./tenant";
+
 import { createOrUpdateClient } from "./vendus";
 import { familyInvoiceNif, vendusClientFieldsChanged, vendusSkipWriteback, vendusSyncWriteback } from "./vendusClientLogic";
 import { appCol } from "./db";
@@ -18,9 +19,9 @@ const db = admin.firestore();
  * A failure is stored on the family as `vendusSyncError: { message, at }`
  * (admin badge); the next successful sync deletes it.
  */
-export const syncVendusClient = onDocumentWritten(
+export const syncVendusClient = onTenantDocumentWritten(
   {
-    document: "_apps/arcoiris/families/{familyId}",
+    document: tenantPath("families/{familyId}"),
     region: "europe-west3",
     secrets: ["VENDUS_API_KEY", "VENDUS_REGISTER_ID"],
   },

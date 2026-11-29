@@ -1,5 +1,6 @@
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
+
 import { appCol } from "./db";
+import { onTenantDocumentWritten, tenantPath } from "./tenant";
 import { resolveSchoolName } from "./reconciliation";
 
 // ── Types (duplicated from @shared/models/Discount to avoid cross-package runtime dep) ──
@@ -298,8 +299,8 @@ async function recalcForFamily(familyId: string): Promise<void> {
   }
 }
 
-export const onTransportDiscountRecalc = onDocumentWritten(
-  { document: "_apps/arcoiris/transportationSubscriptions/{id}", region: REGION },
+export const onTransportDiscountRecalc = onTenantDocumentWritten(
+  { document: tenantPath("transportationSubscriptions/{id}"), region: REGION },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -310,8 +311,8 @@ export const onTransportDiscountRecalc = onDocumentWritten(
   }
 );
 
-export const onStudyroomDiscountRecalc = onDocumentWritten(
-  { document: "_apps/arcoiris/studyroom/{id}", region: REGION },
+export const onStudyroomDiscountRecalc = onTenantDocumentWritten(
+  { document: tenantPath("studyroom/{id}"), region: REGION },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
