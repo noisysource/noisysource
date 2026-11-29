@@ -11,7 +11,9 @@
 //   FINHUB_PROJECT   noisysource-dev (FinHub lives there today) or noisysource-prod
 //   FINHUB_PASSWORD  the account's password (your gitignored .claude/settings.local.json or
 //                    your shell, never git)
-//   FINHUB_EMAIL     optional, default claude-code@kidclub.pt
+//   FINHUB_EMAIL     optional, default claude-code@kidclub.pt; Atlas starts it with its own
+//                    account (atlas@kidclub.pt) and uses only the read tools, which carry
+//                    annotations.readOnlyHint (its proposals stay its own imports)
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -52,6 +54,7 @@ const COLLECTIONS = [
   'entities', 'accounts', 'employmentContracts', 'payslips', 'creditFacilities', 'transactions',
   'statementLines', 'statementBatches', 'recurringExpenses', 'personalIncomes', 'invoiceDocuments',
   'forecastItems', 'reimbursements', 'taxSettings', 'atlas_imports',
+  'clientContracts', 'contractHandovers', 'daysOff', 'trips', 'supportDocuments',
 ];
 
 const SETUP_SCHEMA = {
@@ -107,6 +110,7 @@ const SETUP_SCHEMA = {
 const TOOLS = [
   {
     name: 'finhub_read',
+    annotations: { readOnlyHint: true },
     description: `Read one collection of FinHub's book (the bookkeeping of NoisySource, Noisy Phocus and the household). Collections: ${COLLECTIONS.join(', ')}. Optional field/value filter (equality), up to 500 documents.`,
     inputSchema: {
       type: 'object',
@@ -120,11 +124,13 @@ const TOOLS = [
   },
   {
     name: 'finhub_get',
+    annotations: { readOnlyHint: true },
     description: 'Read one document of the book by collection and id.',
     inputSchema: { type: 'object', required: ['collection', 'id'], properties: { collection: { enum: COLLECTIONS }, id: { type: 'string' } } },
   },
   {
     name: 'finhub_propose',
+    annotations: { readOnlyHint: false },
     description:
       'Propose changes to the book for his OK: a pending document in FinHub\'s "From Atlas" tab, marked as from Claude Code. Nothing in the book changes until he commits it there. Give a setup (entities, accounts, loans; "Create these") and/or drafts for the review workbench (statements, payslips, contracts, subscriptions, facilities, in the shapes of apps/noisysource/finhub/src/lib/atlasImports.ts). Proposing again with the same id replaces it while it is still pending.',
     inputSchema: {
@@ -154,7 +160,10 @@ const run = async (name, a) => {
   if (name === 'finhub_read') {
     if (!COLLECTIONS.includes(a.collection)) throw new Error(`collection: one of ${COLLECTIONS.join(', ')}`);
     const parts = [collection(db, `${BOOK}/${a.collection}`)];
-    if (a.where) parts.push(where(String(a.where.field), '==', a.where.value));
+    // The rules only let a reader list a book collection filtered to the book
+    // (resource.data.userId == finhubBook()); atlas_imports is the exception.
+    if (a.collection !== 'atlas_imports') parts.push(where('userId', '==', BOOK.split('/')[1]));
+    if (a.where && a.where.field !== 'userId') parts.push(where(String(a.where.field), '==', a.where.value));
     parts.push(limit(Math.min(500, Math.max(1, Number(a.limit) || 200))));
     const snap = await getDocs(query(...parts));
     return { collection: a.collection, count: snap.size, documents: snap.docs.map(plain) };
