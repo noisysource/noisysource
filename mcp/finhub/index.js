@@ -11,7 +11,9 @@
 //   FINHUB_PROJECT   noisysource-dev (FinHub lives there today) or noisysource-prod
 //   FINHUB_PASSWORD  the account's password (your gitignored .claude/settings.local.json or
 //                    your shell, never git)
-//   FINHUB_EMAIL     optional, default claude-code@kidclub.pt
+//   FINHUB_EMAIL     optional, default claude-code@kidclub.pt; Atlas starts it with its own
+//                    account (atlas@kidclub.pt) and uses only the read tools, which carry
+//                    annotations.readOnlyHint (its proposals stay its own imports)
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -52,6 +54,7 @@ const COLLECTIONS = [
   'entities', 'accounts', 'employmentContracts', 'payslips', 'creditFacilities', 'transactions',
   'statementLines', 'statementBatches', 'recurringExpenses', 'personalIncomes', 'invoiceDocuments',
   'forecastItems', 'reimbursements', 'taxSettings', 'atlas_imports',
+  'clientContracts', 'contractHandovers', 'daysOff', 'trips', 'supportDocuments',
 ];
 
 const SETUP_SCHEMA = {
@@ -107,6 +110,7 @@ const SETUP_SCHEMA = {
 const TOOLS = [
   {
     name: 'finhub_read',
+    annotations: { readOnlyHint: true },
     description: `Read one collection of FinHub's book (the bookkeeping of NoisySource, Noisy Phocus and the household). Collections: ${COLLECTIONS.join(', ')}. Optional field/value filter (equality), up to 500 documents.`,
     inputSchema: {
       type: 'object',
@@ -120,11 +124,28 @@ const TOOLS = [
   },
   {
     name: 'finhub_get',
+    annotations: { readOnlyHint: true },
     description: 'Read one document of the book by collection and id.',
     inputSchema: { type: 'object', required: ['collection', 'id'], properties: { collection: { enum: COLLECTIONS }, id: { type: 'string' } } },
   },
   {
+    name: 'finhub_payroll',
+    annotations: { readOnlyHint: true },
+    description:
+      "A year of payroll as FinHub counts it, so you never add it up yourself: every payslip paid that year, and for each active contract the months with no payslip, worked out from the terms in force each month (the 14 payments included). Per person and in total: gross, IRS + Social Security withheld, the employer's Social Security, net, and the cost to the employer (gross + employer's charges), with how many months came from payslips and how many from the contracts. Optionally one company (by name or id). Quote these figures as they are.",
+    inputSchema: {
+      type: 'object',
+      required: ['year'],
+      properties: {
+        year: { type: 'integer', minimum: 2000, maximum: 2100 },
+        entity: { type: 'string', description: 'A company or the household, by name (e.g. Noisy Source) or id; leave out for everyone' },
+        months: { type: 'boolean', description: 'Also list every person-month (default false)' },
+      },
+    },
+  },
+  {
     name: 'finhub_propose',
+    annotations: { readOnlyHint: false },
     description:
       'Propose changes to the book for his OK: a pending document in FinHub\'s "From Atlas" tab, marked as from Claude Code. Nothing in the book changes until he commits it there. Give a setup (entities, accounts, loans; "Create these") and/or drafts for the review workbench (statements, payslips, contracts, subscriptions, facilities, in the shapes of apps/noisysource/finhub/src/lib/atlasImports.ts). Proposing again with the same id replaces it while it is still pending.',
     inputSchema: {
@@ -150,11 +171,49 @@ const TOOLS = [
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const plain = (snap) => JSON.parse(JSON.stringify({ id: snap.id, ...snap.data() }, (_k, v) => (v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v)));
 
+// FinHub's own payroll maths (apps/noisysource/finhub/src/utils/financeMath.ts), bundled by
+// `npm install` here (the prepare script), so the figure is the one FinHub shows.
+let financeMath;
+const loadFinanceMath = async () => {
+  try {
+    return (financeMath ??= await import('./lib/financeMath.mjs'));
+  } catch {
+    throw new Error("FinHub's payroll maths isn't built here: run npm install in mcp/finhub");
+  }
+};
+const BOOK_ID = BOOK.split('/')[1];
+const readAll = async (col) => (await getDocs(query(collection(db, `${BOOK}/${col}`), where('userId', '==', BOOK_ID), limit(500)))).docs.map(plain);
+const nameKey = (n) => String(n ?? '').toLowerCase().replace(/[,.]/g, ' ').replace(/\blda\b/g, '').replace(/\s+/g, '');
+
 const run = async (name, a) => {
+  if (name === 'finhub_payroll') {
+    const year = Number(a.year);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new Error('year: like 2026');
+    const { payrollYear } = await loadFinanceMath();
+    const [entities, contracts, payslips] = await Promise.all([readAll('entities'), readAll('employmentContracts'), readAll('payslips')]);
+    let entity;
+    if (a.entity) {
+      entity = entities.find((e) => e.id === a.entity) ?? entities.find((e) => nameKey(e.name) === nameKey(a.entity)) ?? entities.find((e) => nameKey(e.name).includes(nameKey(a.entity)));
+      if (!entity) throw new Error(`no entity called ${a.entity}; there are: ${entities.map((e) => e.name).join(', ')}`);
+    }
+    const y = payrollYear(contracts, payslips, year, entity?.id);
+    const entityName = (id) => entities.find((e) => e.id === id)?.name ?? id;
+    return {
+      year,
+      entity: entity ? entity.name : 'everyone',
+      total: y.total,
+      people: y.people.map((p) => ({ ...p, entity: entityName(p.entityId) })),
+      ...(a.months ? { months: y.months.map((m) => ({ ...m, entity: entityName(m.entityId) })) } : {}),
+      note: 'Payslips where there are; the contracts (terms in force each month, 14 payments) for the other months. employerCost = gross + the employer\'s Social Security.',
+    };
+  }
   if (name === 'finhub_read') {
     if (!COLLECTIONS.includes(a.collection)) throw new Error(`collection: one of ${COLLECTIONS.join(', ')}`);
     const parts = [collection(db, `${BOOK}/${a.collection}`)];
-    if (a.where) parts.push(where(String(a.where.field), '==', a.where.value));
+    // The rules only let a reader list a book collection filtered to the book
+    // (resource.data.userId == finhubBook()); atlas_imports is the exception.
+    if (a.collection !== 'atlas_imports') parts.push(where('userId', '==', BOOK.split('/')[1]));
+    if (a.where && a.where.field !== 'userId') parts.push(where(String(a.where.field), '==', a.where.value));
     parts.push(limit(Math.min(500, Math.max(1, Number(a.limit) || 200))));
     const snap = await getDocs(query(...parts));
     return { collection: a.collection, count: snap.size, documents: snap.docs.map(plain) };

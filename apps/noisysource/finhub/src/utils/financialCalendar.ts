@@ -61,6 +61,14 @@ export interface CalendarItem {
   balance?: number;
   /** The real bank movement it turned out to be (once the statements are in): its date and amount win. */
   actual?: { transactionId: string; date: string; amount: number; description: string; link: string };
+  /** What a summed line is made of (one payment the bank makes for several people): shown when it's opened. */
+  parts?: CalendarPart[];
+}
+
+/** One piece of a summed line: whose it is and how much (out is negative, like the line). */
+export interface CalendarPart {
+  label: string;
+  amount: number;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -170,27 +178,39 @@ export const financialCalendar = (input: {
     if (s.payDate) items.push({ key: `pay:${s.id}`, kind: 'payslip', date: s.payDate, title: `Salary: ${s.employeeName}`, amount: -s.netPay, plan: false, entityId: s.entityId });
     const home = ownerHome(s.contractId);
     if (s.payDate && home) items.push({ key: `payin-salary:${s.id}`, kind: 'payslip', date: s.payDate, title: `Salary in: ${s.employeeName}`, amount: s.netPay, plan: false, entityId: home });
-    if (s.taxDueDate) items.push({ key: `tax:${s.id}`, kind: 'tax', date: s.taxDueDate, title: `IRS and Social Security: ${s.employeeName}`, amount: -((s.employeeWithholdings || 0) + (s.employerTaxes || 0)), plan: false, entityId: s.entityId });
+    if (s.taxDueDate) {
+      const withheld = s.employeeWithholdings || 0;
+      const employer = s.employerTaxes || 0;
+      items.push({
+        key: `tax:${s.id}`, kind: 'tax', date: s.taxDueDate, title: `IRS and Social Security: ${s.employeeName}`, amount: -(withheld + employer), plan: false, entityId: s.entityId,
+        parts: [{ label: 'Withheld from the pay (IRS + Social Security)', amount: -withheld }, { label: "Employer's Social Security", amount: -employer }].filter((x) => x.amount !== 0),
+      });
+    }
   }
 
   // Pay from the contracts for months without a payslip (from the month before, for its taxes).
   // Salaries are one transfer each; the bank pays the meal cards, Social Security and IRS once
   // per company and date, so those are summed the same way (and so they match the statement).
   const together = new Map<string, CalendarItem & { people: number }>();
-  const add = (key: string, base: Omit<CalendarItem, 'amount'>, amount: number) => {
+  const add = (key: string, base: Omit<CalendarItem, 'amount'>, amount: number, parts: readonly CalendarPart[]) => {
     if (!(amount > 0)) return;
+    const pieces = parts.filter((x) => x.amount > 0).map((x) => ({ label: x.label, amount: -x.amount }));
     const was = together.get(key);
     if (was) {
       was.amount = Math.round(((was.amount ?? 0) - amount) * 100) / 100;
       was.people += 1;
-    } else together.set(key, { ...base, amount: -amount, people: 1 });
+      was.parts = [...(was.parts ?? []), ...pieces];
+    } else together.set(key, { ...base, amount: -amount, people: 1, parts: pieces });
   };
   for (const p of projectedPayroll(employment, input.payslips ?? [], monthsBetween(addMonths(from.slice(0, 7), -1), to), { monthBefore: true })) {
     items.push({ key: `projpay:${p.key}`, kind: 'payslip', date: p.payDate, title: `Salary: ${p.employeeName}`, amount: -p.cashToBank, projected: true, plan: false, entityId: p.entityId });
     if (p.personalEntityId) items.push({ key: `projin:${p.key}`, kind: 'payslip', date: p.payDate, title: `Salary in: ${p.employeeName}`, amount: p.cashToBank, projected: true, plan: false, entityId: p.personalEntityId });
-    add(`meal:${p.entityId}:${p.payDate}`, { key: `projmeal:${p.entityId}:${p.monthKey}`, kind: 'payslip', date: p.payDate, title: 'Meal cards', projected: true, plan: false, entityId: p.entityId }, p.mealCard);
-    add(`ss:${p.entityId}:${p.taxDueDate}`, { key: `projss:${p.entityId}:${p.monthKey}`, kind: 'tax', date: p.taxDueDate, title: `Social Security for ${p.monthKey}`, projected: true, plan: false, entityId: p.entityId }, p.socialSecurity);
-    add(`irs:${p.entityId}:${p.taxDueDate}`, { key: `projirs:${p.entityId}:${p.monthKey}`, kind: 'tax', date: p.taxDueDate, title: `IRS withheld for ${p.monthKey}`, projected: true, plan: false, entityId: p.entityId }, p.irs);
+    add(`meal:${p.entityId}:${p.payDate}`, { key: `projmeal:${p.entityId}:${p.monthKey}`, kind: 'payslip', date: p.payDate, title: 'Meal cards', projected: true, plan: false, entityId: p.entityId }, p.mealCard, [{ label: p.employeeName, amount: p.mealCard }]);
+    add(`ss:${p.entityId}:${p.taxDueDate}`, { key: `projss:${p.entityId}:${p.monthKey}`, kind: 'tax', date: p.taxDueDate, title: `Social Security for ${p.monthKey}`, projected: true, plan: false, entityId: p.entityId }, p.socialSecurity, [
+      { label: `${p.employeeName} · withheld`, amount: p.employeeSs },
+      { label: `${p.employeeName} · employer`, amount: p.employerSs },
+    ]);
+    add(`irs:${p.entityId}:${p.taxDueDate}`, { key: `projirs:${p.entityId}:${p.monthKey}`, kind: 'tax', date: p.taxDueDate, title: `IRS withheld for ${p.monthKey}`, projected: true, plan: false, entityId: p.entityId }, p.irs, [{ label: p.employeeName, amount: p.irs }]);
   }
   for (const { people, ...i } of together.values()) items.push({ ...i, title: `${i.title} (${people} ${people === 1 ? 'person' : 'people'})` });
 
@@ -336,4 +356,51 @@ export const calendarPlanOf = (
     plan.lines.push(`Trip ${t.title} (${t.destination || 'no destination'}) ${t.startDate} to ${t.endDate}, paid by ${entity.name}${t.perDiemDaily > 0 ? `, per diem ${t.perDiemDays} × ${t.perDiemDaily}` : ''}`);
   }
   return plan;
+};
+
+/** A month of the calendar: its items, its money in and out by kind, and the balance at its end. */
+export interface CalendarMonth {
+  /** YYYY-MM. */
+  month: string;
+  items: CalendarItem[];
+  inflow: number;
+  outflow: number;
+  net: number;
+  /** Money out (−) or in (+) per kind, largest first; kinds with no money are left out. */
+  byKind: { kind: CalendarKind; amount: number }[];
+  /** How many money items are still projected (no document, not on the bank yet). */
+  projected: number;
+  /** The balance after the month's last day (with every kind, hidden ones too). */
+  closing: number;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The items, month by month in date order. `balanceOn(day)` is the balance at the end of a day
+ * (from withBalance over everything, so hiding a kind doesn't change it).
+ */
+export const calendarMonths = (items: readonly CalendarItem[], balanceOn: (day: string) => number): CalendarMonth[] => {
+  const months = new Map<string, CalendarItem[]>();
+  for (const i of items) months.set(i.date.slice(0, 7), [...(months.get(i.date.slice(0, 7)) ?? []), i]);
+  return [...months.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, list]) => {
+      const money = list.filter((i) => typeof i.amount === 'number') as (CalendarItem & { amount: number })[];
+      const kinds = new Map<CalendarKind, number>();
+      for (const i of money) kinds.set(i.kind, round2((kinds.get(i.kind) ?? 0) + i.amount));
+      const inflow = round2(money.reduce((n, i) => n + (i.amount > 0 ? i.amount : 0), 0));
+      const outflow = round2(money.reduce((n, i) => n + (i.amount < 0 ? -i.amount : 0), 0));
+      const [y, m] = month.split('-').map(Number);
+      return {
+        month,
+        items: list,
+        inflow,
+        outflow,
+        net: round2(inflow - outflow),
+        byKind: [...kinds.entries()].filter(([, a]) => a !== 0).map(([kind, amount]) => ({ kind, amount })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
+        projected: money.filter((i) => i.projected && !i.actual).length,
+        closing: balanceOn(`${month}-${pad(monthDays(y, m))}`),
+      };
+    });
 };

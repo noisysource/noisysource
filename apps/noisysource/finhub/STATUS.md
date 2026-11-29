@@ -4,6 +4,16 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## 2026-11-29, evening: calendar without the scrolling; one company picker; "Income"
+- The calendar shows the year as 12 month tiles (net and end balance, in/out bars); the picked month (this month by default) shows in full below, with ‹ › to move. The kind switches and the totals sit in one compact bar.
+- The calendar follows the company picked in the top bar (its own picker is gone).
+- "Personal Income" is "Income" (the page, the totals, the form). Its form still offers the personal entities only: the IRS estimate is built from that list.
+
+## In progress (2026-11-29, morning): calendar by month, breakdowns (branch `agent/finhub-calendar-months`)
+- Financial calendar grouped in **month cards** (`calendarMonths`, utils/financialCalendar.ts): header with in, out, the balance at the month's end, an in/out bar, money by kind and the net, and how many items are still projected. This month opens by default (every month for the windows ahead); Expand all / Collapse all.
+- **Summed lines open into their breakdown** (`CalendarItem.parts`): Social Security per person (withheld and employer), IRS withheld per person, meal cards per person; a stored payslip's taxes split into withheld and the employer's. When the bank paid a different amount, it says so under the breakdown.
+- `ProjectedPay` gained `employeeSs` / `employerSs` (additive).
+
 ## In progress (2026-11-29, night): connecting the dots with the bank (branch `agent/finhub-actuals`)
 - Projected payroll as the bank pays it: salaries one per person; **Social Security** (employee + employer) and **IRS withheld** one line each per company and due date; **Meal cards** one line per company and pay date.
 - December's taxes (paid 20 January) are projected too: the calendars ask `projectedPayroll` for the month before the contract's first version (`monthBefore`), at that version's terms.

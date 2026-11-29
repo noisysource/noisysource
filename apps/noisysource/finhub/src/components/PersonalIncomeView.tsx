@@ -189,7 +189,7 @@ export function PersonalIncomeView({
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-[#0F172A] border border-slate-800 rounded-xl p-5">
-          <p className="text-xs text-slate-400">Annual Gross Personal Income</p>
+          <p className="text-xs text-slate-400">Annual Gross Income</p>
           <p className="text-2xl font-semibold font-mono tabular-nums text-slate-50 mt-2">
             {formatMoney(totals.annualGross, currencyCode)}
           </p>
@@ -339,12 +339,12 @@ export function PersonalIncomeView({
         )}
       </section>
 
-      {/* Personal Jobs & Side Incomes Table */}
+      {/* Jobs & Side Incomes Table */}
       <section className="bg-[#0F172A] border border-slate-800 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
-              Personal Jobs, Freelance &amp; Other Income Sources
+              Jobs, Freelance &amp; Other Income Sources
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               Track employment, Recibos Verdes (Cat. B), dividends, and side jobs — all IRS-flagged streams aggregate automatically
@@ -459,7 +459,7 @@ export function PersonalIncomeView({
         )}
       </section>
 
-      {/* Add / Edit Personal Income Modal */}
+      {/* Add / Edit Income Modal */}
       {modalVisible && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/70" onClick={closeModal} />
@@ -493,7 +493,7 @@ export function PersonalIncomeView({
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-base font-semibold text-slate-100">
-                {editingItem ? 'Edit Personal Income Source' : 'Add Personal Job or Income Source'}
+                {editingItem ? 'Edit Income Source' : 'Add Job or Income Source'}
               </h3>
               <button
                 type="button"
@@ -506,7 +506,7 @@ export function PersonalIncomeView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Personal Entity</label>
+                <label className="block text-xs text-slate-300 mb-1">Whose income</label>
                 <select
                   value={formEntityId}
                   onChange={(e) => setFormEntityId(e.target.value)}
