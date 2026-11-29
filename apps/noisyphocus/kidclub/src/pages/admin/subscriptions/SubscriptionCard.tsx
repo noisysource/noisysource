@@ -87,6 +87,11 @@ const SubscriptionCard = forwardRef<HTMLDivElement, {
             <DiscountRow item={item} billLine={billLine} discountRules={discountRules} actions={actions} busy={busy} />
 
             {item.note && <p className="text-xs text-gray-500 mt-1 italic">"{item.note}"</p>}
+            {item.unappliedCredits && item.unappliedCredits.length > 0 && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1" title="Sem fatura em aberto desta inscrição onde descontar. Não é reembolsado.">
+                Por aplicar: {item.unappliedCredits.map(u => `${periodLabel(u.fromPeriod)}${u.closure ? ' (encerramento)' : ''} ${u.amount > 0 ? 'crédito' : 'acerto'} €${Math.abs(u.amount).toFixed(2)}`).join(' · ')}
+              </p>
+            )}
             {item.statusReason && item.status === 'cancelled' && <p className="text-xs text-red-600 mt-1">Motivo: {item.statusReason}</p>}
             <p className="text-xs text-gray-400 mt-1.5 flex flex-wrap items-center gap-2">
               <span>Criada a {item.createdAt.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
@@ -300,3 +305,10 @@ function DiscountRow({ item, billLine, discountRules, actions, busy }: {
     </div>
   );
 }
+
+const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+/** "2026-12" → "Dez 2026". */
+const periodLabel = (p: string) => {
+  const [y, m] = p.split('-').map(Number);
+  return MONTHS_PT[m - 1] ? `${MONTHS_PT[m - 1]} ${y}` : p;
+};

@@ -33,9 +33,9 @@ const STATUSES: TripStatus[] = ['planned', 'booked', 'done', 'cancelled'];
 const daysBetween = (a: string, b: string) => Math.max(1, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1);
 
 export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ createModalOpen, onOpenCreateModal, onCloseCreateModal }) => {
-  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions } = useTreasury();
-  // Whose money the balance follows: one company's accounts, or all of them.
-  const [entityId, setEntityId] = useState('all');
+  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions, entityFilter } = useTreasury();
+  // Whose money the balance follows: the company picked at the top of FinHub, or all of them.
+  const entityId = entityFilter;
   const { contracts, handovers, daysOff, trips, error } = useClientContracts();
   // 'year': all of this year, the past included; a number: the days ahead from today.
   const [span, setSpan] = useState<'year' | number>('year');
@@ -87,15 +87,10 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   // A plan that started before the window (a trip) shows on the window's first day.
   const months = calendarMonths(shown.map((i) => (i.date < from ? { ...i, date: from } : i)), balanceOn);
   const thisMonth = today.slice(0, 7);
-  // Which months are open: by default this month (and, for the windows ahead, every month).
-  const [openMonths, setOpenMonths] = useState<Set<string> | null>(null);
-  const isOpen = (m: string) => (openMonths ? openMonths.has(m) : span === 'year' ? m === thisMonth : true);
-  const toggleMonth = (m: string) => setOpenMonths(() => {
-    const next = new Set(months.map((x) => x.month).filter(isOpen));
-    if (next.has(m)) next.delete(m);
-    else next.add(m);
-    return next;
-  });
+  // The month shown in full: this month when it's in the window, else the first one.
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = months.find((m) => m.month === picked) ?? months.find((m) => m.month === thisMonth) ?? months[0];
+  const at = selected ? months.indexOf(selected) : -1;
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   const toggleItem = (k: string) => setOpenItems((o) => {
     const next = new Set(o);
@@ -122,59 +117,52 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   return (
     <div className="space-y-6">
       {error && <p className="text-sm text-rose-300">Couldn't read the calendar: {error}</p>}
-      <div className={`${card} p-5 flex flex-wrap items-center gap-3`}>
+      <div className={`${card} px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2`}>
         <CalendarDays className="w-5 h-5 text-slate-400" />
-        <p className="text-sm text-slate-300 flex-1">
-          The dates that involve money. FinHub is their master: Atlas puts your days off and trips in a "FinHub" Google calendar and shows all of this beside your other calendars.
+        <p className="text-xs text-slate-400 font-mono tabular-nums flex-1 min-w-[16rem]">
+          {entityId === 'all' ? 'All companies' : entities.find((e) => e.id === entityId)?.name ?? ''} ·{' '}
+          {reconciled ? `${money(startBalance)} on ${reconciled} · ` : ''}today <span className="text-slate-200">{money(todayBalance)}</span> · in <span className="text-emerald-400">{money(inflow)}</span> · out {money(outflow)} ·{' '}
+          <span className={endBalance < 0 ? 'text-rose-400' : 'text-slate-200'}>{to.slice(5) === '12-31' ? 'year end' : 'after'} {money(endBalance)}</span>
         </p>
-        <select className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-100" value={entityId} onChange={(e) => setEntityId(e.target.value)}>
-          <option value="all">All companies</option>
-          {entities.map((e) => (
-            <option key={e.id} value={e.id}>{e.name}</option>
-          ))}
-        </select>
-        <select className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-100" value={String(span)} onChange={(e) => setSpan(e.target.value === 'year' ? 'year' : Number(e.target.value))}>
+        <select aria-label="Period" className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-100" value={String(span)} onChange={(e) => { setSpan(e.target.value === 'year' ? 'year' : Number(e.target.value)); setPicked(null); }}>
           <option value="year">This year</option>
           <option value={30}>Next 30 days</option>
           <option value={60}>Next 60 days</option>
           <option value={120}>Next 4 months</option>
           <option value={365}>Next year</option>
         </select>
+        <div className="w-full flex flex-wrap gap-1.5">
+          {(Object.keys(KIND) as CalendarKind[]).map((k) => (
+            <button key={k} onClick={() => toggle(k)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border ${hidden.has(k) ? 'border-slate-800 text-slate-500' : 'border-slate-700 text-slate-200 bg-slate-800/60'}`}>
+              <span className={`w-2 h-2 rounded-full ${KIND[k].dot}`} /> {KIND[k].label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(KIND) as CalendarKind[]).map((k) => (
-          <button key={k} onClick={() => toggle(k)} className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border ${hidden.has(k) ? 'border-slate-800 text-slate-500' : 'border-slate-700 text-slate-200 bg-slate-800/60'}`}>
-            <span className={`w-2 h-2 rounded-full ${KIND[k].dot}`} /> {KIND[k].label}
-          </button>
+      {/* The year at a glance: one tile per month; the one picked shows below. */}
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-12 gap-2">
+        {months.map((m) => (
+          <MonthTile key={m.month} m={m} money={money} selected={m === selected} current={m.month === thisMonth} past={m.month < thisMonth} onPick={() => setPicked(m.month)} />
         ))}
-        <span className="ml-auto flex gap-1 self-center">
-          <button onClick={() => setOpenMonths(new Set(months.map((m) => m.month)))} className="px-2 py-1 rounded text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800">Expand all</button>
-          <button onClick={() => setOpenMonths(new Set())} className="px-2 py-1 rounded text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800">Collapse all</button>
-        </span>
-        <span className="w-full text-right text-xs text-slate-400 font-mono tabular-nums">
-          {reconciled ? `${money(startBalance)} on ${reconciled} · ` : ''}today {money(todayBalance)} · in {money(inflow)} · out {money(outflow)} ·{' '}
-          <span className={endBalance < 0 ? 'text-rose-400' : 'text-slate-200'}>{to.slice(5) === '12-31' ? 'year end' : 'after'} {money(endBalance)}</span>
-        </span>
       </div>
 
       <div className="grid xl:grid-cols-3 gap-6">
         <section className="xl:col-span-2 space-y-3">
-          {months.length === 0 && <p className={`${card} p-5 text-sm text-slate-400`}>Nothing in this window.</p>}
-          {months.map((m) => (
+          {!selected && <p className={`${card} p-5 text-sm text-slate-400`}>Nothing in this window.</p>}
+          {selected && (
             <MonthCard
-              key={m.month}
-              m={m}
-              open={isOpen(m.month)}
-              current={m.month === thisMonth}
-              past={m.month < thisMonth}
-              onToggle={() => toggleMonth(m.month)}
+              m={selected}
+              current={selected.month === thisMonth}
+              past={selected.month < thisMonth}
+              onPrev={at > 0 ? () => setPicked(months[at - 1].month) : undefined}
+              onNext={at >= 0 && at < months.length - 1 ? () => setPicked(months[at + 1].month) : undefined}
               today={today}
               money={money}
               openItems={openItems}
               onToggleItem={toggleItem}
             />
-          ))}
+          )}
         </section>
 
         <section className={`${card} p-5`}>
@@ -210,26 +198,49 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   );
 };
 
+const MonthTile: React.FC<{ m: CalendarMonth; money: (n: number) => string; selected: boolean; current: boolean; past: boolean; onPick: () => void }> = ({ m, money, selected, current, past, onPick }) => {
+  const scale = Math.max(m.inflow, m.outflow, 1);
+  const short = new Date(`${m.month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  return (
+    <button
+      onClick={onPick}
+      aria-pressed={selected}
+      className={`text-left rounded-lg border px-2.5 py-2 transition-colors ${selected ? 'border-blue-500/70 bg-blue-950/30' : 'border-slate-800 bg-slate-900/60 hover:border-slate-600'} ${past && !selected ? 'opacity-70' : ''}`}
+    >
+      <span className="flex items-center justify-between text-xs">
+        <span className={`font-semibold ${current ? 'text-blue-300' : 'text-slate-200'}`}>{short}</span>
+      </span>
+      <span className="mt-1.5 flex flex-col gap-0.5">
+        <span className="h-1 rounded-full bg-slate-800 overflow-hidden"><span className="block h-full bg-emerald-500/70" style={{ width: `${(m.inflow / scale) * 100}%` }} /></span>
+        <span className="h-1 rounded-full bg-slate-800 overflow-hidden"><span className="block h-full bg-rose-500/60" style={{ width: `${(m.outflow / scale) * 100}%` }} /></span>
+      </span>
+      <span className={`mt-1.5 block text-[11px] font-mono tabular-nums ${m.net < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{m.net > 0 ? '+' : ''}{money(m.net)}</span>
+      <span className={`block text-[11px] font-mono tabular-nums ${m.closing < 0 ? 'text-rose-400' : 'text-slate-400'}`} title="Balance at the end of the month">→ {money(m.closing)}</span>
+    </button>
+  );
+};
+
 const MonthCard: React.FC<{
   m: CalendarMonth;
-  open: boolean;
   current: boolean;
   past: boolean;
-  onToggle: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
   today: string;
   money: (n: number) => string;
   openItems: Set<string>;
   onToggleItem: (key: string) => void;
-}> = ({ m, open, current, past, onToggle, today, money, openItems, onToggleItem }) => {
+}> = ({ m, current, past, onPrev, onNext, today, money, openItems, onToggleItem }) => {
   const byDay = new Map<string, CalendarItem[]>();
   for (const i of m.items) byDay.set(i.date, [...(byDay.get(i.date) ?? []), i]);
   const scale = Math.max(m.inflow, m.outflow, 1);
   return (
     <div className={`${card} ${current ? 'ring-1 ring-blue-500/40' : ''}`}>
-      <button onClick={onToggle} className="w-full text-left px-5 py-4 flex flex-col gap-3 hover:bg-slate-800/30 rounded-xl">
+      <div className="w-full text-left px-5 py-4 flex flex-col gap-3">
         <div className="flex items-center gap-3">
-          {open ? <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
-          <h3 className={`text-sm font-semibold ${past ? 'text-slate-400' : 'text-slate-50'}`}>{monthLabel(m.month)}</h3>
+          <button onClick={onPrev} disabled={!onPrev} title="Previous month" className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 disabled:opacity-30"><ChevronRight className="w-4 h-4 rotate-180" /></button>
+          <h3 className={`text-sm font-semibold ${past ? 'text-slate-300' : 'text-slate-50'}`}>{monthLabel(m.month)}</h3>
+          <button onClick={onNext} disabled={!onNext} title="Next month" className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
           {current && <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-blue-950/70 text-blue-300">this month</span>}
           {m.projected > 0 && <span title="Worked out from the contracts: no document or bank movement yet" className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">{m.projected} projected</span>}
           <span className="ml-auto grid grid-cols-[auto_auto_auto] gap-x-4 text-xs font-mono tabular-nums text-right">
@@ -255,11 +266,11 @@ const MonthCard: React.FC<{
             <span className={`ml-auto font-mono tabular-nums ${m.net < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>net {m.net > 0 ? '+' : ''}{money(m.net)}</span>
           </div>
         )}
-      </button>
-      {open && (
+      </div>
+      {(
         <div className="px-5 pb-4">
           {[...byDay.entries()].map(([day, list]) => (
-            <div key={day} className="flex gap-4 py-2 border-t border-slate-800">
+            <div key={day} className="flex gap-4 py-1.5 border-t border-slate-800/70">
               <p className={`w-28 shrink-0 text-xs font-mono tabular-nums pt-0.5 ${day < today ? 'text-slate-500' : 'text-slate-400'}`}>{day === today ? 'Today' : dayLabel(day)}</p>
               <ul className="flex-1 min-w-0 space-y-1">
                 {list.map((i) => (
