@@ -151,14 +151,18 @@ is not there; (4) in Girassol's /admin, Arco-Íris's families are not there.
 - Terms and privacy: three sentences were reworded so a company's name fits ("pela equipa de …"); section 8 still says
   the platform's content belongs to Noisy Phocus, Lda. Decide what it should say now that Noisy Source owns the platform.
 
+**Keeping this branch alive.** Dev is a patchwork: when another KidClub PR deploys or merges, dev shows that one and
+`/plataforma` answers "page not found" (first seen 2026-11-29, after #175 merged). Put this branch back with: merge
+`origin/staging` in, push. New KidClub functions arriving from `staging` are written for one company; the test
+"no KidClub function assumes one company" (`functions/src/kidclub/tenant.test.ts`) fails until they use the `onTenant*`
+wrappers and `isStaff` (done for `setClubClosures`, #175).
+
 **Next steps:** 2. roles and test companies tried by real people; 3. Vendus, EasyPay and email per company;
 4. the comparison flow, feature switches and plans from `apps/noisysource/platform`.
 
 **Risky / needs a decision**
-- **Prod hole, open today:** `users/{userId}` `allow create` in `firestore.rules` checks only that the id is the caller's
-  own, so a brand-new account can create its record with `roles.rainbowAdmin: true` and read every family. Fixed in this
-  branch (roles must all be `false`, no `tenants`), tested in `kidclub-tenants`. This branch won't reach prod soon:
-  **ship that one rule as a hotfix** (it is self-contained), and look in prod `users` for anyone with a role who shouldn't.
+- **The users rule hole is fixed in prod** by hotfix #215 (merged 2026-11-29 23:13; this branch has the same rule plus "no
+  self-given company"). Still to do: look in prod `users` for anyone with a role who shouldn't have one.
 - Triggers changed path (`_apps/arcoiris/x/{id}` → `_apps/{tenantId}/x/{id}`). Watch the first prod deploy of this: every
   KidClub trigger is updated in place.
 - The dev deploy of the NoisySource functions fails on this PR for a reason that isn't this PR's: the deployer can't
