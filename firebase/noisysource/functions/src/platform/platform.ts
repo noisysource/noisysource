@@ -409,13 +409,13 @@ export function monthlyFee(account: Pick<Account, 'plan' | 'addOns' | 'activeChi
   const plan = PLANS[account.plan];
   const lines: FeeLine[] = [{ label: `Plano ${plan.label} (até ${plan.includedChildren} crianças)`, cents: plan.monthlyCents }];
   const extra = Math.max(0, account.activeChildren - plan.includedChildren);
-  if (extra) lines.push({ label: `${extra} crianças acima do plano × ${euros(EXTRA_CHILD_CENTS)}`, cents: extra * EXTRA_CHILD_CENTS });
+  if (extra) lines.push({ label: `${extra} ${extra === 1 ? 'criança' : 'crianças'} acima do plano × ${euros(EXTRA_CHILD_CENTS)}`, cents: extra * EXTRA_CHILD_CENTS });
   for (const m of account.addOns) {
     const price = MODULES[m].addOnCents;
     if (price != null && !plan.modules.includes(m)) lines.push({ label: `Extra: ${MODULES[m].label}`, cents: price });
   }
   if (confirmedBookings) {
-    lines.push({ label: `${confirmedBookings} reservas confirmadas × ${euros(BOOKING_FEE_CENTS)}`, cents: confirmedBookings * BOOKING_FEE_CENTS });
+    lines.push({ label: `${confirmedBookings} ${confirmedBookings === 1 ? 'reserva confirmada' : 'reservas confirmadas'} × ${euros(BOOKING_FEE_CENTS)}`, cents: confirmedBookings * BOOKING_FEE_CENTS });
   }
   return { lines, totalCents: lines.reduce((s, l) => s + l.cents, 0) };
 }

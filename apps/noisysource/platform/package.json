@@ -1,0 +1,15 @@
+{
+  "name": "platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --mode nsdev",
+    "build": "tsc -p tsconfig.app.json && vite build --mode nsdev",
+    "build:nsdev": "tsc -p tsconfig.app.json && vite build --mode nsdev",
+    "preview": "vite preview",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "firebase": "^10.14.1"
+  }
+}

@@ -28,6 +28,7 @@ Needs Java. From this folder:
 
 ```bash
 pnpm test:rules:domotics    # from the repo root
+pnpm test:rules:platform    # the KidClub platform (platform_*): owner, company members, parents
 ```
 
 These rules are the only copy of the Domotics rules (the KidClub projects' root file had one

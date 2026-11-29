@@ -9,7 +9,8 @@
         "domotics": ["noisysource-dev-domotics"],
         "tasks": ["noisysource-dev-board"],
         "website":  ["noisysource-dev-web"],
-        "finhub": ["noisysource-dev-strata"]
+        "finhub": ["noisysource-dev-strata"],
+        "platform": ["noisysource-dev-kidclub"]
       }
     },
     "noisysource-prod": {

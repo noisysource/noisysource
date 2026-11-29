@@ -26,7 +26,8 @@
 │   │   ├── domotics-bridge/         ← the Raspberry Pi bridge (deployed by hand)
 │   │   ├── tasks/                   ← Kanban for every app + All systems roadmap (agents reach it)
 │   │   ├── social/                  ← Social platform (public, auth-required, not built)
-│   │   └── website/                 ← noisysource.com, the public website (see its STATUS.md)
+│   │   ├── website/                 ← noisysource.com, the public website (see its STATUS.md)
+│   │   └── platform/                ← KidClub platform: parents, companies (tenants), the owner (dev only)
 │   └── noisyphocus/
 │       └── kidclub/                 ← KidClub public website (Noisy Phocus)
 └── infra/
@@ -85,6 +86,7 @@ GitHub: `github.com/noisysource/noisysource`
 | Tasks (kanban) | NoisySource | Private | Google sign-in, owner only; agents via callables | 🆕 Built, on `noisysource-*` |
 | Social | NoisySource | Public | Firebase Auth | 🆕 To build |
 | Website (noisysource.com) | NoisySource | Public | None | 🆕 First version: sites `noisysource-{dev,prod}-website`, custom domain waiting on DNS |
+| KidClub platform | NoisySource | Public (parents, companies) | Google sign-in; owner `admin@noisysource.com`; company members by email | 🆕 First version, dev only (`noisysource-dev-kidclub`), demonstration in the browser; see `apps/noisysource/platform/STATUS.md`. Not the live KidClub app |
 
 ---
 
