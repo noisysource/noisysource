@@ -36,7 +36,7 @@ and nothing moved. Nothing should look or behave differently for Arco-Íris.
 errors (the 10 on `staging` are still there). In a browser, with the network cut: Arco-Íris's landing, terms and privacy
 read as before; `?empresa=<other>` never shows Arco-Íris's name or contacts. **Rules: every rules test passes in CI**
 (new workflow `.github/workflows/rules-tests.yml`, runs on any PR that touches rules): the four KidClub suites as they
-were, plus `kidclub-tenants` (58 checks: one company's staff are nobody in another, nothing under an id that isn't a
+were, plus `kidclub-tenants` (52 checks: one company's staff are nobody in another, nothing under an id that isn't a
 company, nobody makes themself staff).
 
 **Not checked (needs Renato, signed in, on dev):** anything against real Firestore. Suggested: (1) Arco-Íris on dev works
