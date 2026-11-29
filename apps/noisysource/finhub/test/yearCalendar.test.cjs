@@ -119,3 +119,13 @@ console.log("ok  year calendar: pay projected from the contracts (December's tax
   assert.deepEqual(payrollYear([contract], [], 2026, 'other').months, []);
   console.log('ok  payroll year: payslips where there are, the contracts elsewhere, per person and in total');
 }
+
+// A company's income source never counts in a person's IRS (29/11: Income covers companies too).
+{
+  const { computePersonalIrsSummary } = require('../node_modules/.tmp/test/financeMath.cjs');
+  const inc = (id, entityId) => ({ id, userId: 'b', entityId, accountId: '', title: id, payerName: 'x', incomeCategory: 'cat_b_independent', frequency: 'monthly', grossAmount: 1000, irsWithheldRate: 0, ssRate: 0, countsTowardsIrs: true, active: true });
+  const one = computePersonalIrsSummary({ personalIncomes: [inc('mine', 'me')], personalEntityIds: ['me'], transactions: [] });
+  const both = computePersonalIrsSummary({ personalIncomes: [inc('mine', 'me'), inc('company', 'ns')], personalEntityIds: ['me'], transactions: [] });
+  assert.equal(both.totalGrossIncome, one.totalGrossIncome);
+  console.log("ok  IRS: a company's income source isn't counted in a person's IRS");
+}
