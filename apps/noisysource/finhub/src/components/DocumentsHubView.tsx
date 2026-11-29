@@ -27,6 +27,8 @@ import { monthLabel } from '../utils/contractVersions';
 import { deleteHandover, newId as newClientContractId, saveContract, saveDayOff, saveHandover, saveTrip, useClientContracts } from '../lib/clientContracts';
 import { daysWorkedPlan } from '../utils/clientContracts';
 import { calendarPlanOf } from '../utils/financialCalendar';
+import { supportPlanOf } from '../utils/supportDocuments';
+import { createSupportDocument, linkTransactionDocument, useSupportDocuments } from '../lib/supportDocuments';
 import { committedOf } from '../utils/committed';
 import { useTreasury } from '../contexts/TreasuryContext';
 import type {
@@ -97,6 +99,7 @@ interface DriveConfirmState {
 const hasSetup = (imp: AtlasImport): boolean => imp.setup.entities.length + imp.setup.accounts.length + imp.setup.loans.length > 0;
 const hasClientContracts = (imp: AtlasImport): boolean => imp.clientContracts.length > 0;
 const hasDaysWorked = (imp: AtlasImport): boolean => imp.daysWorked.length > 0;
+const hasSupportDocs = (imp: AtlasImport): boolean => imp.supportDocs.length > 0;
 const hasCalendarPlans = (imp: AtlasImport): boolean => imp.daysOff.length > 0 || imp.trips.length > 0;
 const hasDrafts = (imp: AtlasImport): boolean =>
   imp.statements.length + imp.payslips.length + imp.contracts.length + imp.subscriptions.length + imp.facilities.length > 0;
@@ -122,8 +125,10 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
     addAccount,
     addCreditFacility,
     creditFacilities,
+    transactions,
     pushToast,
   } = useTreasury();
+  const { supportDocs } = useSupportDocuments();
   // Client contracts already in the book: an agent's proposal skips them.
   const { contracts: clientContracts, handovers: contractHandovers, daysOff: bookDaysOff, trips: bookTrips } = useClientContracts();
 
@@ -953,6 +958,30 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
     }
   };
 
+  /**
+   * What Atlas found for the accountant's list, after his OK here: a support document per
+   * movement (found, with its Drive copy, or missing), and the link on the matching bank movement.
+   */
+  const applyAtlasSupportDocs = async (imp: AtlasImport) => {
+    const plan = supportPlanOf(imp.supportDocs, imp.supportRequest, { entities, transactions, existing: supportDocs });
+    if (plan.problems.length > 0) {
+      pushToast('Not recorded', `${plan.problems.join('; ')}. Set this one aside and tell Atlas.`, 'error');
+      return;
+    }
+    setDecidingAtlasImport(imp.id);
+    try {
+      for (const d of plan.create) await createSupportDocument(d);
+      for (const l of plan.links) await linkTransactionDocument(l.transactionId, l);
+      await decideAtlasImport(imp.id, 'applied');
+      const found = plan.create.filter((d) => d.status === 'found').length;
+      pushToast('Recorded', `${found} found, ${plan.create.length - found} missing${plan.links.length ? `, ${plan.links.length} linked to the bank` : ''}. See Support documents.`, 'success');
+    } catch (err) {
+      pushToast('Stopped', `${err instanceof Error ? err.message : String(err)}. Check Support documents before running it again.`, 'error');
+    } finally {
+      setDecidingAtlasImport(null);
+    }
+  };
+
   /** Days off and trips Atlas proposed, after his OK here: into the financial calendar. */
   const applyAtlasCalendarPlans = async (imp: AtlasImport) => {
     const plan = calendarPlanOf({ daysOff: imp.daysOff, trips: imp.trips }, { entities, daysOff: bookDaysOff, trips: bookTrips });
@@ -1701,6 +1730,15 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {hasSupportDocs(imp) && (
+                          <button
+                            onClick={() => applyAtlasSupportDocs(imp)}
+                            disabled={decidingAtlasImport === imp.id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Record these
+                          </button>
+                        )}
                         {hasCalendarPlans(imp) && (
                           <button
                             onClick={() => applyAtlasCalendarPlans(imp)}

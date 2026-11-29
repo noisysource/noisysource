@@ -136,6 +136,7 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
                     <span className={`flex-1 truncate ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
                       {i.title}
                       {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
+                      {i.projected ? <span className="ml-2 not-italic text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected, no document</span> : null}
                     </span>
                     {typeof i.amount === 'number' && (
                       <span className={`font-mono tabular-nums text-xs ${i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>

@@ -365,7 +365,7 @@ service cloud.firestore {
     // to its keys, types and sizes; always pending, always Atlas's.
     function isValidAtlasImport(data) {
       return data.keys().hasOnly(['entityHint', 'month', 'summary', 'sources', 'statements', 'payslips',
-          'contracts', 'subscriptions', 'facilities', 'setup', 'clientContracts', 'daysWorked', 'daysOff', 'trips', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+          'contracts', 'subscriptions', 'facilities', 'setup', 'clientContracts', 'daysWorked', 'daysOff', 'trips', 'supportDocs', 'supportRequest', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
         data.keys().hasAll(['entityHint', 'month', 'summary', 'sources', 'statements', 'payslips',
           'contracts', 'subscriptions', 'facilities', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
         data.status == 'pending' && data.createdBy == finhubAgent() &&
@@ -391,6 +391,9 @@ service cloud.firestore {
         // Plans for the financial calendar; he adds them in FinHub, its master.
         (!('daysOff' in data) || (data.daysOff is list && data.daysOff.size() <= 20)) &&
         (!('trips' in data) || (data.trips is list && data.trips.size() <= 20)) &&
+        // Support documents for the accountant's list; he records them in FinHub.
+        (!('supportDocs' in data) || (data.supportDocs is list && data.supportDocs.size() <= 100)) &&
+        (!('supportRequest' in data) || data.supportRequest is map) &&
         data.createdAt is timestamp && data.updatedAt is timestamp;
     }
 
@@ -613,6 +616,29 @@ service cloud.firestore {
         data.kind in ['vacation', 'day_off', 'client_closure', 'public_holiday'] &&
         data.label is string && data.label.size() <= 120 &&
         data.source == 'manual';
+    }
+
+    // A support document for a movement the accountant asked about (finhub/src/utils/supportDocuments.ts).
+    function isValidSupportDocument(data) {
+      let keys = ['userId', 'entityId', 'date', 'amount', 'description', 'status', 'fileName', 'driveFileId',
+        'driveWebViewLink', 'foundIn', 'requestFrom', 'requestSubject', 'requestedAt', 'transactionId', 'notes',
+        'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys) &&
+        data.userId == finhubBook() && isValidOptionalId(data.entityId) &&
+        isValidDateStr(data.date) && data.amount is number && data.amount >= -10000000 && data.amount <= 10000000 &&
+        data.description is string && data.description.size() <= 200 &&
+        data.status in ['found', 'missing'] &&
+        data.fileName is string && data.fileName.size() <= 200 &&
+        data.driveFileId is string && data.driveFileId.size() <= 200 &&
+        data.driveWebViewLink is string && data.driveWebViewLink.size() <= 500 &&
+        (data.driveWebViewLink == '' || data.driveWebViewLink.matches('https://(drive|docs)[.]google[.]com/.*')) &&
+        (data.status == 'missing' || data.driveWebViewLink != '') &&
+        data.foundIn is string && data.foundIn.size() <= 60 &&
+        data.requestFrom is string && data.requestFrom.size() <= 200 &&
+        data.requestSubject is string && data.requestSubject.size() <= 200 &&
+        (data.requestedAt == '' || isValidDateStr(data.requestedAt)) &&
+        isValidOptionalId(data.transactionId) &&
+        data.notes is string && data.notes.size() <= 500;
     }
 
     // A trip (finhub/src/utils/financialCalendar.ts): the costs it should bring and its per diem.
@@ -1135,6 +1161,20 @@ service cloud.firestore {
           isValidDayOff(incoming()) &&
           incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
         allow delete: if isVerified() && isValidId(userId) && isValidId(dayId) && isOwner(userId);
+      }
+
+      // Support documents: what was found (or not) for the movements the accountant asked about.
+      // Atlas proposes them (atlas_imports.supportDocs); the keeper writes them here.
+      match /supportDocuments/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && isBookReader(userId);
+        allow list: if isSignedIn() && isBookReader(userId) && resource.data.userId == finhubBook();
+        allow create: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidSupportDocument(incoming()) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidSupportDocument(incoming()) &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId);
       }
 
       // Trips: part of FinHub's financial calendar (Atlas reads them; only the keeper writes).

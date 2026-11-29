@@ -4,6 +4,13 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## In progress (2026-11-29): support documents (branch `agent/finhub-support-docs`)
+- Every income/expense bank movement needs a document; one without shows **No support document** in the ledger and counts as undocumented (Support Documents page, with totals). Transfers, loan payments and payroll don't need one.
+- `supportDocuments` collection: the accountant's requested movements, found (Drive link, required) or missing. Atlas proposes `supportDocs` + `supportRequest` on an import; "Record these" writes them and links the matching bank movement (same amount, ±5 days, the company's). On the page he can paste a Drive link for a missing one.
+- Financial calendar: projected items say "projected, no document".
+- Rules tests added, **not run here**: run `pnpm test:rules:finhub`.
+- Atlas side: `drive_copy_file`, `finhub_support_documents`, and the "Find support documents" skill.
+
 ## In progress (2026-11-27, late): calendar balance + plans from Atlas (branch `agent/finhub-calendar-plans`)
 - Financial calendar: a company picker (or All); "balance now" = that company's accounts' `balance`, then the balance after each movement (`withBalance`), in red below zero. Every money item carries its `entityId`.
 - Atlas proposes days off and trips (`daysOff[]`, `trips[]` on an import); "Add to the calendar" in From Atlas runs `calendarPlanOf`: weekdays only, days already off kept, the trip's company matched by name.
