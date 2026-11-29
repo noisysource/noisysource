@@ -151,6 +151,11 @@ is not there; (4) in Girassol's /admin, Arco-Íris's families are not there.
 - Terms and privacy: three sentences were reworded so a company's name fits ("pela equipa de …"); section 8 still says
   the platform's content belongs to Noisy Phocus, Lda. Decide what it should say now that Noisy Source owns the platform.
 
+**A page that says "Página não encontrada" right after a deploy** (2026-11-29, `/plataforma`): the browser was still
+running the previous build. The page (`index.html`) was cached for an hour; a hard refresh fixes it. Since this branch,
+`firebase.json` serves KidClub's page and its routes with `Cache-Control: no-cache` (the files under `/assets/` have a
+hash in their name and stay cached), which is the fix the 2026-11-18 note below asked for. Not yet confirmed in a browser.
+
 **Keeping this branch alive.** Dev is a patchwork: when another KidClub PR deploys or merges, dev shows that one and
 `/plataforma` answers "page not found" (first seen 2026-11-29, after #175 merged). Put this branch back with: merge
 `origin/staging` in, push. New KidClub functions arriving from `staging` are written for one company; the test
