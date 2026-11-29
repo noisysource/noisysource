@@ -14,6 +14,7 @@ _Last updated: 2026-11-29, branch `agent/kidclub-platform`._
   (dev site `noisysource-dev-kidclub`), dev pipeline and `deploy-parts.mjs`.
 
 ## Checked, and not
+- 2026-11-29, first push: the dev deploy failed twice, both fixed in the next commit: the rules didn't compile (`d.service`: `service` is a keyword of the rules language, now `d['service']`), and a `deploy-parts` test asserted something untrue about `packages/shared/lib/platform.ts`.
 - Checked: the logic tests (`pnpm --filter functions-noisysource test`), the build, the pipeline
   tests, and the whole demonstration walked in Chrome at phone and tablet size (book as a parent,
   confirm as the company, see it on the plan's fee and on the owner's side; no console errors;

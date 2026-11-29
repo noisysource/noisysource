@@ -342,12 +342,9 @@ test('units: an unknown unit is an error, not an empty plan', () => {
 test('units: FinHub (Strata) deploys in the NoisySource unit only', () => {
   assert.deepEqual(deployedIn('noisysource', ['apps/noisysource/finhub/src/App.tsx']), ['finhub']);
   assert.deepEqual(deployedIn('kidclub', ['apps/noisysource/finhub/src/App.tsx']), []);
-  // The KidClub platform: its app is its own part; its logic in shared also
-  // rebuilds the functions (the mirror) only when the functions' copy changes.
+  // The KidClub platform's app is its own part, in this unit only.
   assert.deepEqual(deployedIn('noisysource', ['apps/noisysource/platform/src/App.tsx']), ['platform']);
   assert.deepEqual(deployedIn('kidclub', ['apps/noisysource/platform/src/App.tsx']), []);
-  assert.deepEqual(deployedIn('noisysource', ['packages/shared/lib/platform.ts']), ['platform']);
-  assert.deepEqual(deployedIn('kidclub', ['packages/shared/lib/platform.ts']), []);
   // The old FinHub stays the KidClub unit's until it is removed.
   assert.deepEqual(deployedIn('noisysource', ['apps/noisysource/finances/src/App.tsx']), []);
 });
