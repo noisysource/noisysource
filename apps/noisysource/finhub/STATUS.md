@@ -4,6 +4,12 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## In progress (2026-11-29, night): connecting the dots with the bank (branch `agent/finhub-actuals`)
+- Projected payroll as the bank pays it: salaries one per person; **Social Security** (employee + employer) and **IRS withheld** one line each per company and due date; **Meal cards** one line per company and pay date.
+- December's taxes (paid 20 January) are projected too: the calendars ask `projectedPayroll` for the month before the contract's first version (`monthBefore`), at that version's terms.
+- Once the statements are in, `withActuals` (utils/financialCalendar.ts) matches each money item to its bank movement (same company, same direction, amount within 3% or €1, date within 7 days, closest; each movement once): the item takes the real date and amount and shows **on the bank** (a link when the movement has its document). Nothing is written: it's worked out on every view. Atlas only imports the statements.
+- Not yet: stored payslips' tax lines are still one per person (IRS and SS together), so they won't match the bank's per-company payments.
+
 ## In progress (2026-11-29): support documents (branch `agent/finhub-support-docs`)
 - Every income/expense bank movement needs a document; one without shows **No support document** in the ledger and counts as undocumented (Support Documents page, with totals). Transfers, loan payments and payroll don't need one.
 - `supportDocuments` collection: the accountant's requested movements, found (Drive link, required) or missing. Atlas proposes `supportDocs` + `supportRequest` on an import; "Record these" writes them and links the matching bank movement (same amount, ±5 days, the company's). On the page he can paste a Drive link for a missing one.

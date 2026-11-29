@@ -35,14 +35,16 @@ const year = financialCalendar({ from: '2026-01-01', to: '2026-02-28', today: '2
 assert.deepEqual(
   year.map((i) => [i.date, i.title, i.amount, i.entityId]),
   [
-    ['2026-01-20', 'IRS and Social Security: Renato Lopes (Manager)', -895, 'ns'], // December 2025's
+    ['2026-01-20', 'Social Security for 2025-12 (1 person)', -695, 'ns'], // December 2025's: 11% + 23.75% of 2000
+    ['2026-01-20', 'IRS withheld for 2025-12 (1 person)', -200, 'ns'],
     ['2026-01-30', 'Salary: Renato Lopes (Manager)', -1580, 'ns'],
-    ['2026-01-30', 'Meal card: Renato Lopes (Manager)', -210, 'ns'],
     ['2026-01-30', 'Salary in: Renato Lopes (Manager)', 1580, 'hh'],
-    ['2026-02-20', 'IRS and Social Security: Renato Lopes (Manager)', -895, 'ns'],
+    ['2026-01-30', 'Meal cards (1 person)', -210, 'ns'],
+    ['2026-02-20', 'Social Security for 2026-01 (1 person)', -695, 'ns'],
+    ['2026-02-20', 'IRS withheld for 2026-01 (1 person)', -200, 'ns'],
     ['2026-02-27', 'Salary: Renato Lopes (Manager)', -1580, 'ns'],
-    ['2026-02-27', 'Meal card: Renato Lopes (Manager)', -200, 'ns'],
     ['2026-02-27', 'Salary in: Renato Lopes (Manager)', 1580, 'hh'],
+    ['2026-02-27', 'Meal cards (1 person)', -200, 'ns'],
   ],
 );
 // A stored payslip of the owner's contract lands in his household too.
@@ -60,4 +62,39 @@ const items = [
 ];
 assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [undefined, undefined, 1500]);
 
-console.log('ok  year calendar: pay projected from the contracts, the owner paid at home, the balance from the accounts\' date');
+// Two people: one Social Security, one IRS and one meal-card line for the company, as the bank pays them.
+const marisa = { ...contract, id: 'ec2', workerName: 'Marisa', roleTitle: 'Admin', isOwnerIncome: false, baseGrossMonthly: 1000, mealPaymentMethod: 'none' };
+const two = financialCalendar({ from: '2026-02-20', to: '2026-02-20', today: '2026-11-29', employmentContracts: [contract, marisa], payslips: [] });
+assert.deepEqual(two.map((i) => [i.title, i.amount]), [['Social Security for 2026-01 (2 people)', -1042.5], ['IRS withheld for 2026-01 (2 people)', -300]]);
+
+// Terms from January 2026: December 2025 is still projected for its taxes on 20 January (at January's terms).
+const versioned = { ...contract, versions: [{ effectiveFrom: '2026-01', baseGrossMonthly: 2000 }] };
+assert.deepEqual(projectedPayroll([versioned], [], ['2025-11', '2025-12', '2026-01'], { monthBefore: true }).map((p) => p.monthKey), ['2025-12', '2026-01']);
+assert.deepEqual(projectedPayroll([versioned], [], ['2025-12', '2026-01']).map((p) => p.monthKey), ['2026-01']);
+assert.ok(financialCalendar({ from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', employmentContracts: [versioned], payslips: [] }).some((i) => i.title === 'Social Security for 2025-12 (1 person)'));
+
+// Connecting the dots: with the statements in, each item takes its bank movement's date and amount.
+const bankTx = (id, date, amount, entityId = 'ns', extra = {}) => ({ id, userId: 'b', entityId, accountId: 'a1', facilityId: '', payslipId: '', date, description: id, category: 'Payroll', type: 'payroll', amount, status: 'cleared', ...extra });
+const withBank = financialCalendar({
+  from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', employmentContracts: [contract], payslips: [],
+  transactions: [
+    bankTx('SS DEZ', '2026-01-19', -695),
+    bankTx('AT IRS', '2026-01-20', -198.4), // within 3%
+    bankTx('SALARIO', '2026-01-30', -1580, 'ns', { driveWebViewLink: 'https://drive.google.com/file/d/x/view' }),
+    bankTx('EDENRED', '2026-02-12', -210), // 13 days late: not this one
+    bankTx('SALARIO IN', '2026-01-30', 1580, 'hh'),
+  ],
+});
+assert.deepEqual(
+  withBank.map((i) => [i.date, i.title, i.amount, i.projected, i.actual?.transactionId ?? '']),
+  [
+    ['2026-01-19', 'Social Security for 2025-12 (1 person)', -695, false, 'SS DEZ'],
+    ['2026-01-20', 'IRS withheld for 2025-12 (1 person)', -198.4, false, 'AT IRS'],
+    ['2026-01-30', 'Salary: Renato Lopes (Manager)', -1580, false, 'SALARIO'],
+    ['2026-01-30', 'Salary in: Renato Lopes (Manager)', 1580, false, 'SALARIO IN'],
+    ['2026-01-30', 'Meal cards (1 person)', -210, true, ''],
+  ],
+);
+assert.equal(withBank[2].actual.link, 'https://drive.google.com/file/d/x/view');
+
+console.log("ok  year calendar: pay projected from the contracts (December's taxes too), summed as the bank pays it, matched to the bank, the balance from the accounts' date");
