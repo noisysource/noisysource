@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import { requireOwner } from "../auth";
@@ -12,7 +14,7 @@ import {
 } from "./teslaCommands";
 import {
   CHARGING_LOOKBACK_DAYS, CHARGING_MAX_PAGES, CHARGING_MIN_INTERVAL_MS, CHARGING_PAGE_SIZE, CHARGING_REFRESH_MIN_MS,
-  capacityKwh, consumption, fullRangeByMonth, fullRangeKm, monthTotals, parseChargingHistory,
+  capacityKwh, consumption, drivingStretches, fullRangeByMonth, realDriving, realDrivingByMonth, fullRangeKm, monthTotals, parseChargingHistory,
   type CarReading, type ChargingSession,
 } from "./teslaCharging";
 
@@ -208,13 +210,35 @@ export const teslaVehicles = onCall<{ refresh?: boolean }>(async request => {
   const now = Date.now();
   const connected = !!(await db().doc(TOKEN_DOC).get()).data()?.refreshToken;
   if (!connected) return { connected: false, cars: [] as CarSummary[] };
+  const cars = await readCars(now, request.data?.refresh === true);
+  const usage = (await db().collection(USAGE).doc(lisbonDay(now)).get()).data()?.calls ?? 0;
+  return { connected: true, cars, callsToday: usage, callCap: DAILY_CALL_CAP };
+});
 
+/**
+ * Every hour, the same read as opening Carros: the list, and the data of any
+ * car that is awake. Never wakes a car. It gives the readings that real
+ * driving (km per %) is worked out from, without anyone having the page
+ * open. About 24 calls a day, plus one per hour a car is awake, out of the
+ * daily cap of DAILY_CALL_CAP.
+ */
+export const teslaReadHourly = onSchedule({ schedule: "every 60 minutes", timeZone: "Europe/Lisbon" }, async () => {
+  if (!(await db().doc(TOKEN_DOC).get()).data()?.refreshToken) return;
+  try {
+    await readCars(Date.now(), true);
+  } catch (err) {
+    logger.warn("teslaReadHourly", (err as Error).message);
+  }
+});
+
+/** The list (re-read when due), and the data of each awake car not read in the last few minutes. */
+async function readCars(now: number, refresh: boolean): Promise<CarSummary[]> {
   const listSnap = await db().doc(LIST_DOC).get();
   let listed = (listSnap.data()?.vehicles ?? []) as Array<Record<string, any>>;
   const listAge = now - ((listSnap.data()?.fetchedAt as number | undefined) ?? 0);
   let token: string | undefined;
   // "Atualizar" (refresh) re-reads it sooner, so a car woken elsewhere shows awake (27/11: it stayed "a dormir").
-  if (listDue(listAge, request.data?.refresh === true)) {
+  if (listDue(listAge, refresh)) {
     token = await accessToken();
     const r = await api("/api/1/vehicles", token);
     listed = (r.response ?? []).map((v: any) => ({ id_s: v.id_s, vin: v.vin, display_name: v.display_name, state: v.state }));
@@ -252,9 +276,8 @@ export const teslaVehicles = onCall<{ refresh?: boolean }>(async request => {
     // Asleep, or read recently: the last reading, with the current state.
     cars.push(cached ? { ...cached, state: v.state, name: v.display_name || cached.name } : summarize(v));
   }
-  const usage = (await db().collection(USAGE).doc(lisbonDay(now)).get()).data()?.calls ?? 0;
-  return { connected: true, cars, callsToday: usage, callCap: DAILY_CALL_CAP };
-});
+  return cars;
+}
 
 /** Lisbon-offset ISO time, as the charging history wants it (with an offset, no milliseconds). */
 const isoWithOffset = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "+00:00");
@@ -313,13 +336,17 @@ export const teslaCharging = onCall<{ refresh?: boolean }>(async request => {
   const cars = vins.map(vin => {
     const mine = readings.filter(r => r.vin === vin);
     const latest = [...mine].reverse().find(r => fullRangeKm(r) !== undefined);
+    const capacity = capacityKwh(mine);
+    const stretches = drivingStretches(mine, sessions, vin);
     return {
       vin,
       months: monthTotals(sessions, vin),
       consumption: consumption(sessions, readings, vin) ?? null,
       fullRangeKm: latest ? fullRangeKm(latest) : null,
       fullRangeByMonth: fullRangeByMonth(readings, vin),
-      capacityKwh: capacityKwh(mine) ?? null,
+      capacityKwh: capacity ?? null,
+      driving: realDriving(stretches, now, capacity) ?? null,
+      drivingByMonth: realDrivingByMonth(stretches, capacity),
       readings: mine.length,
     };
   });

@@ -85,7 +85,13 @@ export interface TeslaChargingCar {
   fullRangeKm: number | null;
   fullRangeByMonth: Array<{ month: string; km: number }>;
   capacityKwh: number | null;
+  /** Real driving from our own readings: km per % used, so the real range. */
+  driving: TeslaRealDriving | null;
+  drivingByMonth: Array<{ month: string } & TeslaRealDriving>;
   readings: number;
+}
+export interface TeslaRealDriving {
+  from: number; to: number; km: number; socUsed: number; kmPerPct: number; fullKm: number; whPerKm?: number;
 }
 export interface TeslaChargingResult {
   connected: boolean;
