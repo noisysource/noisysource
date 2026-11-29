@@ -98,3 +98,24 @@ assert.deepEqual(
 assert.equal(withBank[2].actual.link, 'https://drive.google.com/file/d/x/view');
 
 console.log("ok  year calendar: pay projected from the contracts (December's taxes too), summed as the bank pays it, matched to the bank, the balance from the accounts' date");
+
+// A payroll year as FinHub counts it (what Atlas quotes): payslips where there are, the contract elsewhere.
+{
+  const { payrollYear, computeContractAnnualTotals } = require('../node_modules/.tmp/test/financeMath.cjs');
+  const marchSlip = { ...march, grossPay: 2000, employerContributions: 0 };
+  const y = payrollYear([contract], [marchSlip], 2026);
+  assert.equal(y.total.payslipMonths, 1);
+  assert.equal(y.total.projectedMonths, 11);
+  assert.equal(y.months.find((m) => m.month === '2026-03').source, 'payslip');
+  assert.equal(y.months.find((m) => m.month === '2026-03').employerCost, 2475);
+  // With no payslips, it's the contract's year, the same figure the payroll page shows.
+  const none = payrollYear([contract], [], 2026);
+  const annual = computeContractAnnualTotals(contract, 2026);
+  assert.equal(none.total.projectedMonths, 12);
+  assert.equal(none.total.employerCost, Math.round(annual.annualTotalCost * 100) / 100);
+  assert.equal(none.total.gross, Math.round(annual.annualGross * 100) / 100);
+  assert.equal(none.people.length, 1);
+  assert.equal(none.people[0].employeeName, 'Renato Lopes (Manager)');
+  assert.deepEqual(payrollYear([contract], [], 2026, 'other').months, []);
+  console.log('ok  payroll year: payslips where there are, the contracts elsewhere, per person and in total');
+}
