@@ -30,6 +30,7 @@ service cloud.firestore {
       // role it names has to be exactly `false`, and it can't name a company.
       // Before 2026-11-29 this rule checked neither, so a new account could
       // write itself `roles.rainbowAdmin: true`.
+      // Tests: scripts/rules-tests/users-self-role.rules-test.cjs and kidclub-tenants.
       allow create: if isAuthenticated() && request.auth.uid == userId
         && request.resource.data.get('roles', {}) is map
         && request.resource.data.get('roles', {}).values().hasOnly([false])

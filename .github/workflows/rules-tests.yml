@@ -32,6 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         suite:
+          - { name: 'Users: nobody makes themself staff', script: 'test:rules:users' }
           - { name: 'KidClub companies (tenants)', script: 'test:rules:tenants' }
           - { name: 'KidClub parent portal', script: 'test:rules' }
           - { name: 'KidClub one-off events', script: 'test:rules:adhoc-events' }

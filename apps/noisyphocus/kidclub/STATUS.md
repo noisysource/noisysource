@@ -164,6 +164,15 @@ is not there; (4) in Girassol's /admin, Arco-Íris's families are not there.
 - The dev deploy of the NoisySource functions fails on this PR for a reason that isn't this PR's: the deployer can't
   read `TESLA_CLIENT_SECRET` in `noisysource-dev`.
 
+## 🔒 2026-11-29: hotfix `hotfix/users-self-role` — a person's own user record can't carry a role
+
+`users/{userId}` `allow create` only checked that the id was the caller's own, so a brand-new account could create its
+record with `roles.rainbowAdmin: true` (or `owner`) and read every family. Now every role in a self-created record must
+be exactly `false` (what `packages/shared/firebase/auth.ts` writes). Test: `scripts/rules-tests/users-self-role.rules-test.cjs`
+(`pnpm test:rules:users`), run in CI by the new workflow `.github/workflows/rules-tests.yml` together with the existing
+rules suites. **After it is in prod, look at prod `users` for anyone with a role who shouldn't have one** (compare with
+the people you gave roles to): the rule stops new records, it doesn't undo one made before.
+
 ## 🚀 2026-11-18: camps (#158, #162) and the timesheets removal (#161) are in prod (promotion #159). `main` = `staging`
 
 #161 and #162 merged into `staging`, then #159 promoted `staging` → `main`: prod deploy green before the merge and
