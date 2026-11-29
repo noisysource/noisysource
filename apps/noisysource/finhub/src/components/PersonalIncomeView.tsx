@@ -1,3 +1,5 @@
+import { useClientContracts } from '../lib/clientContracts';
+import { projectContract, isoDay } from '../utils/clientContracts';
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Briefcase, Building2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useTreasury } from '../contexts/TreasuryContext';
@@ -68,6 +70,9 @@ export function PersonalIncomeView({
     () => entities.filter((e) => e.entityType === 'personal'),
     [entities]
   );
+  // A company picked at the top: its income is its clients and what reached its accounts, not IRS.
+  const company = entities.find((e) => e.id === entityFilter && e.entityType !== 'personal');
+  const { contracts: clientContracts, handovers, daysOff } = useClientContracts();
   const defaultPersonalEntity = personalEntities[0] ?? entities[0];
 
   const personalAccounts = useMemo(() => {
@@ -149,7 +154,7 @@ export function PersonalIncomeView({
 
   const openCreate = () => {
     setEditingItem(null);
-    setFormEntityId(defaultPersonalEntity?.id ?? '');
+    setFormEntityId(entityFilter !== 'all' ? entityFilter : defaultPersonalEntity?.id ?? '');
     setFormAccountId(personalAccounts[0]?.id ?? '');
     setFormTitle('');
     setFormPayer('');
@@ -158,7 +163,7 @@ export function PersonalIncomeView({
     setFormGross('2200');
     setFormIrsRate('18');
     setFormSsRate('11');
-    setFormCountsIrs(true);
+    setFormCountsIrs(!company);
     onOpenCreateModal();
   };
 
@@ -186,10 +191,24 @@ export function PersonalIncomeView({
 
   return (
     <div className="space-y-6">
+      {company ? (
+        <CompanyIncome
+          companyId={company.id}
+          companyName={company.name}
+          contracts={clientContracts}
+          handovers={handovers}
+          daysOff={daysOff}
+          transactions={transactions}
+          otherAnnual={totals.annualGross}
+          currencyCode={currencyCode}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        <>
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-[#0F172A] border border-slate-800 rounded-xl p-5">
-          <p className="text-xs text-slate-400">Annual Gross Personal Income</p>
+          <p className="text-xs text-slate-400">Annual Gross Income</p>
           <p className="text-2xl font-semibold font-mono tabular-nums text-slate-50 mt-2">
             {formatMoney(totals.annualGross, currencyCode)}
           </p>
@@ -339,12 +358,15 @@ export function PersonalIncomeView({
         )}
       </section>
 
-      {/* Personal Jobs & Side Incomes Table */}
+        </>
+      )}
+
+      {/* Jobs & Side Incomes Table */}
       <section className="bg-[#0F172A] border border-slate-800 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
-              Personal Jobs, Freelance &amp; Other Income Sources
+              Jobs, Freelance &amp; Other Income Sources
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               Track employment, Recibos Verdes (Cat. B), dividends, and side jobs — all IRS-flagged streams aggregate automatically
@@ -459,7 +481,7 @@ export function PersonalIncomeView({
         )}
       </section>
 
-      {/* Add / Edit Personal Income Modal */}
+      {/* Add / Edit Income Modal */}
       {modalVisible && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/70" onClick={closeModal} />
@@ -493,7 +515,7 @@ export function PersonalIncomeView({
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-base font-semibold text-slate-100">
-                {editingItem ? 'Edit Personal Income Source' : 'Add Personal Job or Income Source'}
+                {editingItem ? 'Edit Income Source' : 'Add Job or Income Source'}
               </h3>
               <button
                 type="button"
@@ -506,13 +528,17 @@ export function PersonalIncomeView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Personal Entity</label>
+                <label className="block text-xs text-slate-300 mb-1">Whose income</label>
                 <select
                   value={formEntityId}
-                  onChange={(e) => setFormEntityId(e.target.value)}
+                  onChange={(e) => {
+                    setFormEntityId(e.target.value);
+                    // A company's income is IRC, never in the IRS englobamento.
+                    if (entities.find((x) => x.id === e.target.value)?.entityType !== 'personal') setFormCountsIrs(false);
+                  }}
                   className="w-full bg-[#1E293B] border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
                 >
-                  {(personalEntities.length > 0 ? personalEntities : entities).map((ent) => (
+                  {entities.map((ent) => (
                     <option key={ent.id} value={ent.id}>
                       {ent.name}
                     </option>
@@ -663,5 +689,134 @@ export function PersonalIncomeView({
         </div>
       )}
     </div>
+  );
+}
+
+/** A company's income: its client contracts (days handed over, days left, what's still to invoice) and what reached its accounts this year. */
+function CompanyIncome({
+  companyId,
+  companyName,
+  contracts,
+  handovers,
+  daysOff,
+  transactions,
+  otherAnnual,
+  currencyCode,
+  onNavigate,
+}: {
+  companyId: string;
+  companyName: string;
+  contracts: ReturnType<typeof useClientContracts>['contracts'];
+  handovers: ReturnType<typeof useClientContracts>['handovers'];
+  daysOff: ReturnType<typeof useClientContracts>['daysOff'];
+  transactions: ReturnType<typeof useTreasury>['transactions'];
+  otherAnnual: number;
+  currencyCode: ReturnType<typeof useTreasury>['currencyCode'];
+  onNavigate: PersonalIncomeViewProps['onNavigate'];
+}) {
+  const today = isoDay(new Date());
+  const year = today.slice(0, 4);
+  const mine = contracts.filter((c) => c.entityId === companyId);
+  const rows = mine.map((c) => ({ c, p: projectContract(c, handovers.filter((h) => h.contractId === c.id), daysOff, today) }));
+  const invoicedThisYear = handovers
+    .filter((h) => mine.some((c) => c.id === h.contractId) && h.month.startsWith(year))
+    .reduce((n, h) => n + h.days * h.dailyRate, 0);
+  const toInvoice = rows.filter((r) => r.c.active).reduce((n, r) => n + r.p.toInvoice, 0);
+  const received = transactions.filter((t) => t.entityId === companyId && t.type === 'income' && t.date.startsWith(year) && t.amount > 0);
+  const receivedTotal = received.reduce((n, t) => n + t.amount, 0);
+  const byMonth = Array.from({ length: 12 }, (_, i) => {
+    const m = `${year}-${String(i + 1).padStart(2, '0')}`;
+    return { m, total: received.filter((t) => t.date.startsWith(m)).reduce((n, t) => n + t.amount, 0) };
+  });
+  const peak = Math.max(1, ...byMonth.map((x) => x.total));
+  const money = (n: number) => formatMoney(n, currencyCode);
+  const kpi = 'bg-[#0F172A] border border-slate-800 rounded-xl p-5';
+  return (
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className={kpi}>
+          <p className="text-xs text-slate-400">Received in {year}</p>
+          <p className="text-2xl font-semibold font-mono tabular-nums text-emerald-400 mt-2">{money(receivedTotal)}</p>
+          <p className="text-xs text-slate-400 mt-2">{received.length} income movements on {companyName}'s accounts</p>
+        </div>
+        <div className={kpi}>
+          <p className="text-xs text-slate-400">Handed over to clients in {year}</p>
+          <p className="text-2xl font-semibold font-mono tabular-nums text-slate-50 mt-2">{money(invoicedThisYear)}</p>
+          <p className="text-xs text-slate-400 mt-2">Days worked × rate, without VAT</p>
+        </div>
+        <div className={kpi}>
+          <p className="text-xs text-slate-400">Still to invoice</p>
+          <p className="text-2xl font-semibold font-mono tabular-nums text-blue-400 mt-2">{money(toInvoice)}</p>
+          <p className="text-xs text-slate-400 mt-2">Days left on the active contracts, without VAT</p>
+        </div>
+        <div className={kpi}>
+          <p className="text-xs text-slate-400">Other income sources</p>
+          <p className="text-2xl font-semibold font-mono tabular-nums text-slate-50 mt-2">{money(otherAnnual)}</p>
+          <p className="text-xs text-slate-400 mt-2">A year, from the sources listed below</p>
+        </div>
+      </div>
+
+      <section className="bg-[#0F172A] border border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">Client contracts</h2>
+            <p className="text-xs text-slate-400 mt-0.5">Days handed over, days left and when they run out, at the pace of your calendar</p>
+          </div>
+          <button onClick={() => onNavigate('client_contracts')} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 rounded-lg">
+            <span>Manage client contracts</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        {rows.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">No client contracts for {companyName}.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-800 text-xs text-slate-400">
+                  <th className="py-3 px-6 font-medium">Client</th>
+                  <th className="py-3 px-4 font-medium text-right">Rate / day</th>
+                  <th className="py-3 px-4 font-medium text-right">Days used</th>
+                  <th className="py-3 px-4 font-medium text-right">Days left</th>
+                  <th className="py-3 px-4 font-medium text-right">To invoice</th>
+                  <th className="py-3 px-6 font-medium text-right">Runs out</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {rows.map(({ c, p }) => (
+                  <tr key={c.id} className={c.active ? '' : 'opacity-50'}>
+                    <td className="py-3 px-6">
+                      <p className="font-medium text-slate-100">{c.clientName}</p>
+                      <p className="text-xs text-slate-400">{c.reference || '—'}</p>
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-300">{money(c.dailyRate)}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-300">{p.handedOver} / {p.allowed}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-100">{p.remaining}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-blue-400">{money(p.toInvoice)}</td>
+                    <td className={`py-3 px-6 text-right text-xs ${p.warn ? 'text-amber-300' : 'text-slate-400'}`}>
+                      {p.projectedEnd ?? c.endDate} · {p.endsBy === 'days' ? 'days run out' : 'period ends'}
+                      {p.unusedAtEnd > 0 ? ` (${p.unusedAtEnd} unused)` : ''}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="bg-[#0F172A] border border-slate-800 rounded-xl p-6">
+        <h2 className="text-base font-semibold text-slate-100">Received by month, {year}</h2>
+        <p className="text-xs text-slate-400 mt-0.5">Income movements on the bank statements imported so far</p>
+        <div className="mt-4 grid grid-cols-12 gap-1.5 items-end h-28">
+          {byMonth.map((x) => (
+            <div key={x.m} className="flex flex-col items-center gap-1 h-full justify-end" title={`${x.m}: ${money(x.total)}`}>
+              <div className="w-full rounded-t bg-emerald-500/60" style={{ height: `${(x.total / peak) * 100}%`, minHeight: x.total > 0 ? 2 : 0 }} />
+              <span className="text-[10px] text-slate-500">{new Date(`${x.m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'narrow', timeZone: 'UTC' })}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }

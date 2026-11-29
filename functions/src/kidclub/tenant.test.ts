@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { readdirSync, readFileSync } from "fs";
+import { join } from "path";
 
 // What makes one deployment serve several companies: the company travels with
 // the work, and everything that names a path, checks staff or calls a real
@@ -155,5 +157,32 @@ describe("the external guard", () => {
   });
   it("for Arco-Íris still decides by project, as before (this test project isn't prod)", () => {
     expect(() => assertExternalCallsAllowed("Vendus")).toThrow(/only rainbow-prod-2454b/);
+  });
+});
+
+// New KidClub work lands on `staging` written for one company (it happened the
+// day this was built: closures.ts). This reads the sources and fails on
+// anything that would quietly work on Arco-Íris only.
+describe("no KidClub function assumes one company", () => {
+  const dir = __dirname;
+  const sources = readdirSync(dir)
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "tenant.ts")
+    .map((f) => ({ file: f, lines: readFileSync(join(dir, f), "utf8").split("\n") }));
+  const code = (line: string) => line.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "");
+  const offenders = (pattern: RegExp, allowed: Record<string, RegExp> = {}) =>
+    sources.flatMap(({ file, lines }) => lines
+      .map((line, i) => ({ at: `${file}:${i + 1}`, line: code(line) }))
+      .filter(({ line }) => pattern.test(line) && !allowed[file]?.test(line))
+      .map(({ at, line }) => `${at}  ${line.trim()}`));
+
+  it("declares callables, triggers and schedules with the onTenant* wrappers", () => {
+    expect(offenders(/(?<![A-Za-z])(onCall|onSchedule|onDocumentCreated|onDocumentUpdated|onDocumentWritten)\s*[(<]/)).toEqual([]);
+  });
+  it("never writes Arco-Íris's path", () => {
+    expect(offenders(/_apps\/arcoiris/)).toEqual([]);
+  });
+  it("checks staff with isStaff, never roles.rainbowAdmin", () => {
+    // invoicePdfLogic keeps the old check for callers that pass roles and no `staff`.
+    expect(offenders(/rainbowAdmin/, { "invoicePdfLogic.ts": /roles\?\.rainbowAdmin/ })).toEqual([]);
   });
 });

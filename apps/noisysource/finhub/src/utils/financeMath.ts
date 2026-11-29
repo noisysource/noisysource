@@ -1488,8 +1488,11 @@ export function computePersonalIrsSummary(params: {
 
   const sourcesBreakdown: IrsSummary['sourcesBreakdown'] = [];
 
+  // Only the people's own income: a company's income sources are IRC, not IRS.
+  const people = new Set(personalEntityIds);
   for (const inc of personalIncomes) {
     if (!inc.active || !inc.countsTowardsIrs) continue;
+    if (people.size > 0 && !people.has(inc.entityId)) continue;
     const annualGross = getAnnualGrossForPersonalIncome(inc);
     const annualWithheld = annualGross * (inc.irsWithheldRate / 100);
     const annualSs = annualGross * (inc.ssRate / 100);
