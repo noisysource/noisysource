@@ -4,6 +4,8 @@
 // Atlas writes the plans to a "FinHub" Google calendar and shows all of it beside his other
 // calendars; FinHub shows only this. Pure.
 
+import type { EmploymentContract } from '../types/finance';
+import { addMonths, projectedPayroll } from './financeMath';
 import { addDays, endDateOf, projectContract, type ClientContract, type ContractHandover, type DayOff, type DayOffKind } from './clientContracts';
 
 export type TripStatus = 'planned' | 'booked' | 'done' | 'cancelled';
@@ -122,8 +124,10 @@ export const financialCalendar = (input: {
   readonly trips?: readonly Trip[];
   readonly contracts?: readonly ClientContract[];
   readonly handovers?: readonly ContractHandover[];
-  readonly payslips?: readonly { id: string; entityId?: string; employeeName: string; payDate: string; taxDueDate: string; netPay: number; employeeWithholdings: number; employerTaxes: number }[];
-  readonly subscriptions?: readonly { id: string; entityId?: string; name: string; amount: number; frequency: string; billingDay: number; billingMonth: number; status?: string }[];
+  /** Months without a payslip get the contract's pay, projected; the owner's pay also lands in his household. */
+  readonly employmentContracts?: readonly EmploymentContract[];
+  readonly payslips?: readonly { id: string; entityId?: string; contractId?: string; employeeName: string; payDate: string; taxDueDate: string; netPay: number; employeeWithholdings: number; employerTaxes: number }[];
+  readonly subscriptions?: readonly { id: string; entityId?: string; paidByEntityId?: string; active?: boolean; name: string; amount: number; frequency: string; billingDay: number; billingMonth: number; status?: string }[];
   readonly loans?: readonly { id: string; entityId?: string; name: string; monthlyPayment: number; dueDay: number; maturityDate: string; status?: string }[];
 }): CalendarItem[] => {
   const { from, to } = input;
@@ -153,16 +157,32 @@ export const financialCalendar = (input: {
     items.push({ key: `contractend:${c.id}`, kind: 'payment_in', date: end, title: `${c.clientName}: ${p.projectedEnd ? 'the days run out' : 'the period ends'}`, projected: true, plan: false });
   }
 
+  const employment = input.employmentContracts ?? [];
+  const ownerHome = (contractId?: string) => {
+    const c = employment.find((x) => x.id === contractId);
+    return c?.isOwnerIncome ? c.personalEntityId || '' : '';
+  };
   for (const s of input.payslips ?? []) {
     if (s.payDate) items.push({ key: `pay:${s.id}`, kind: 'payslip', date: s.payDate, title: `Salary: ${s.employeeName}`, amount: -s.netPay, plan: false, entityId: s.entityId });
+    const home = ownerHome(s.contractId);
+    if (s.payDate && home) items.push({ key: `payin-salary:${s.id}`, kind: 'payslip', date: s.payDate, title: `Salary in: ${s.employeeName}`, amount: s.netPay, plan: false, entityId: home });
     if (s.taxDueDate) items.push({ key: `tax:${s.id}`, kind: 'tax', date: s.taxDueDate, title: `IRS and Social Security: ${s.employeeName}`, amount: -((s.employeeWithholdings || 0) + (s.employerTaxes || 0)), plan: false, entityId: s.entityId });
   }
 
+  // Pay from the contracts for months without a payslip (from the month before, for its taxes).
+  for (const p of projectedPayroll(employment, input.payslips ?? [], monthsBetween(addMonths(from.slice(0, 7), -1), to))) {
+    items.push({ key: `projpay:${p.key}`, kind: 'payslip', date: p.payDate, title: `Salary: ${p.employeeName}`, amount: -p.cashToBank, projected: true, plan: false, entityId: p.entityId });
+    if (p.mealCard > 0) items.push({ key: `projmeal:${p.key}`, kind: 'payslip', date: p.payDate, title: `Meal card: ${p.employeeName}`, amount: -p.mealCard, projected: true, plan: false, entityId: p.entityId });
+    items.push({ key: `projtax:${p.key}`, kind: 'tax', date: p.taxDueDate, title: `IRS and Social Security: ${p.employeeName}`, amount: -p.taxes, projected: true, plan: false, entityId: p.entityId });
+    if (p.personalEntityId) items.push({ key: `projin:${p.key}`, kind: 'payslip', date: p.payDate, title: `Salary in: ${p.employeeName}`, amount: p.cashToBank, projected: true, plan: false, entityId: p.personalEntityId });
+  }
+
   for (const s of input.subscriptions ?? []) {
-    if (s.status && s.status !== 'active') continue;
+    if (s.active === false || (s.status && s.status !== 'active')) continue;
     for (const m of monthsBetween(from, to)) {
       if (s.frequency === 'annual' && Number(m.slice(5)) !== s.billingMonth) continue;
-      items.push({ key: `sub:${s.id}:${m}`, kind: 'subscription', date: dayIn(m, s.billingDay), title: s.name, amount: -s.amount, plan: false, entityId: s.entityId });
+      // The money leaves whoever pays it (a household card can pay a company's subscription).
+      items.push({ key: `sub:${s.id}:${m}`, kind: 'subscription', date: dayIn(m, s.billingDay), title: s.name, amount: -s.amount, plan: false, entityId: s.paidByEntityId || s.entityId });
     }
   }
 
@@ -178,11 +198,14 @@ export const financialCalendar = (input: {
   return items.filter(inRange).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
 };
 
-/** The balance after each movement, in date order, from what the accounts hold now. */
-export const withBalance = (items: readonly CalendarItem[], start: number): CalendarItem[] => {
+/**
+ * The balance after each movement, in date order. `start` is what the accounts held on `asOf`
+ * (their last reconciliation): movements on or before it are already in it, so they get none.
+ */
+export const withBalance = (items: readonly CalendarItem[], start: number, asOf = ''): CalendarItem[] => {
   let balance = start;
   return items.map((i) => {
-    if (typeof i.amount !== 'number') return i;
+    if (typeof i.amount !== 'number' || i.date <= asOf) return i;
     balance = Math.round((balance + i.amount) * 100) / 100;
     return { ...i, balance };
   });

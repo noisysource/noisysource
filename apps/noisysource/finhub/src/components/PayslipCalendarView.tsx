@@ -246,8 +246,9 @@ export function PayslipCalendarView({
         transactions: filteredTransactions,
         recurringExpenses: filteredRecurringExpenses,
         entities,
+        employmentContracts: filteredEmploymentContracts,
       }),
-    [monthKey, filteredPayslips, filteredFacilities, filteredTransactions, filteredRecurringExpenses, entities]
+    [monthKey, filteredPayslips, filteredFacilities, filteredTransactions, filteredRecurringExpenses, entities, filteredEmploymentContracts]
   );
 
   const eventsByDate = useMemo(() => {
@@ -863,6 +864,8 @@ export function PayslipCalendarView({
                           className={`text-[11px] truncate px-1.5 py-0.5 rounded ${
                             ev.status === 'paid'
                               ? 'bg-emerald-950/60 text-emerald-300'
+                              : ev.status === 'projected'
+                              ? 'bg-slate-800/70 text-slate-300 italic'
                               : ev.kind === 'payslip_tax'
                               ? 'bg-amber-950/60 text-amber-200'
                               : ev.kind === 'payslip_net'
@@ -936,6 +939,8 @@ export function PayslipCalendarView({
                           className={`inline-flex items-center gap-1 ${
                             ev.status === 'paid'
                               ? 'text-emerald-400'
+                              : ev.status === 'projected'
+                              ? 'text-slate-400'
                               : ev.status === 'overdue'
                               ? 'text-rose-400'
                               : 'text-amber-300'
@@ -949,6 +954,8 @@ export function PayslipCalendarView({
                           <span>
                             {ev.status === 'paid'
                               ? 'Paid'
+                              : ev.status === 'projected'
+                              ? 'Projected (no payslip yet)'
                               : ev.status === 'overdue'
                               ? 'Overdue'
                               : 'Scheduled'}

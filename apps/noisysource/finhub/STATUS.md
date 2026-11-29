@@ -9,7 +9,14 @@
 - `supportDocuments` collection: the accountant's requested movements, found (Drive link, required) or missing. Atlas proposes `supportDocs` + `supportRequest` on an import; "Record these" writes them and links the matching bank movement (same amount, ±5 days, the company's). On the page he can paste a Drive link for a missing one.
 - Financial calendar: projected items say "projected, no document".
 - Rules tests added, **not run here**: run `pnpm test:rules:finhub`.
-- Atlas side: `drive_copy_file`, `finhub_support_documents`, and the "Find support documents" skill.
+- Atlas side: `finhub_support_documents` (Atlas #415: finds, copies into Drive's "Support documents/YEAR/MONTH" on one OK, sends) and the "Find support documents" skill.
+
+## In progress (2026-11-29): the whole year in the calendars (branch `agent/finhub-year-calendar`)
+- Financial calendar opens on "This year" (1 Jan to 31 Dec, the past included); the forward windows stay.
+- The balance starts from the accounts' `balance` on their `lastReconciledDate` (the opening balance Atlas set up, until the statements come in) and runs through every movement after it, including those before the window: the header shows that figure and date, today's balance and the year end.
+- Salaries for months without a payslip are projected from the employment contracts (`projectedPayroll` in `utils/financeMath.ts`): net to the bank, the meal card load, and IRS + Social Security on the 20th of the next month. The owner's pay (`isOwnerIncome`) also lands in his household. A stored payslip replaces the projection for its month. The payslip calendar shows them as "Projected (no payslip yet)".
+- Fixed: inactive subscriptions were still in the calendar; a subscription's money now leaves its `paidByEntityId`.
+- Not counted yet: one-off expenses and anything only in the bank statements (that's Atlas's statement pass, the last step).
 
 ## In progress (2026-11-27, late): calendar balance + plans from Atlas (branch `agent/finhub-calendar-plans`)
 - Financial calendar: a company picker (or All); "balance now" = that company's accounts' `balance`, then the balance after each movement (`withBalance`), in red below zero. Every money item carries its `entityId`.
