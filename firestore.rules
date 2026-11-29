@@ -25,7 +25,14 @@ service cloud.firestore {
     // Shared across all apps — stays at root level.
     match /users/{userId} {
       allow read: if isAuthenticated() && (request.auth.uid == userId || isOwner() || isRainbowAdmin() || isFinhubAdmin());
-      allow create: if isAuthenticated() && request.auth.uid == userId;
+      // A person creates their own record on first sign-in
+      // (packages/shared/firebase/auth.ts). It must not make them staff: every
+      // role it names has to be exactly `false`. Before 2026-11-29 this rule
+      // didn't look at the content. Roles are given by the owner (update, below).
+      // Test: scripts/rules-tests/users-self-role.rules-test.cjs.
+      allow create: if isAuthenticated() && request.auth.uid == userId
+        && request.resource.data.get('roles', {}) is map
+        && request.resource.data.get('roles', {}).values().hasOnly([false]);
       allow update, delete: if isOwner();
     }
 
