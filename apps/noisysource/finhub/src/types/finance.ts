@@ -89,6 +89,7 @@ export type NavSection =
   | 'personal_income'
   | 'client_contracts'
   | 'financial_calendar'
+  | 'support_documents'
   | 'taxes'
   | 'credits'
   | 'forecast'
@@ -504,7 +505,8 @@ export interface CalendarEvent {
   kind: 'payslip_net' | 'payslip_tax' | 'loan_due' | 'scheduled_tx' | 'subscription_due';
   entityId: string;
   entityName: string;
-  status: 'scheduled' | 'paid' | 'overdue';
+  /** projected: from an employment contract, for a month with no payslip yet. */
+  status: 'scheduled' | 'paid' | 'overdue' | 'projected';
   sourceId: string;
 }
 

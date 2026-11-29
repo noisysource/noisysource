@@ -1,0 +1,100 @@
+// The year in the calendars: pay projected from the contracts, the balance from the accounts' date.
+const assert = require('node:assert/strict');
+const { projectedPayroll, buildCalendarEvents } = require('../node_modules/.tmp/test/financeMath.cjs');
+const { financialCalendar, withBalance } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+
+const contract = {
+  id: 'ec1', userId: 'b', entityId: 'ns', fundingAccountId: 'a1', workerName: 'Renato Lopes', roleTitle: 'Manager',
+  isOwnerIncome: true, personalEntityId: 'hh', paySchedule: '14_months', baseGrossMonthly: 2000, irsRate: 10,
+  employeeSsRate: 11, employerSsRate: 23.75, mealAllowanceDaily: 10, mealPaymentMethod: 'card',
+  childVoucherMonthly: 0, childVoucherSubjectToIrs: false, childVoucherSubjectToSs: false,
+  otherBenefitName: '', otherBenefitMonthly: 0, otherBenefitSubjectToIrs: false, otherBenefitSubjectToSs: false, active: true,
+};
+const march = { id: 'p3', entityId: 'ns', contractId: 'ec1', employeeName: 'Renato Lopes (Manager)', payDate: '2026-03-31', taxDueDate: '2026-04-20', netPay: 1500, employeeWithholdings: 420, employerTaxes: 475 };
+
+// Every month without a payslip; March has one. June carries the holiday subsidy (14 months).
+const pay = projectedPayroll([contract], [march], ['2026-01', '2026-02', '2026-03', '2026-06']);
+assert.deepEqual(pay.map((p) => p.monthKey), ['2026-01', '2026-02', '2026-06']);
+assert.equal(pay[0].payDate, '2026-01-30');
+assert.equal(pay[0].taxDueDate, '2026-02-20');
+assert.equal(pay[0].personalEntityId, 'hh');
+assert.equal(pay[0].cashToBank, 1580); // 2000 − 21% withheld; the meal card apart
+assert.equal(pay[0].mealCard, 210); // 21 working days in January 2026 (New Year's Day off) × 10
+assert.equal(pay[0].taxes, 895); // 420 withheld + 475 employer
+assert.equal(pay[2].cashToBank, 3160); // the subsidy doubles June
+assert.deepEqual(projectedPayroll([{ ...contract, active: false }], [], ['2026-01']), []);
+assert.deepEqual(projectedPayroll([{ ...contract, versions: [{ effectiveFrom: '2026-02' }] }], [], ['2026-01', '2026-02']).map((p) => p.monthKey), ['2026-02']);
+
+// The payslip calendar: projected pay in a month with no payslip, and last month's taxes.
+const feb = buildCalendarEvents({ monthKey: '2026-02', payslips: [march], creditFacilities: [], transactions: [], entities: [{ id: 'ns', name: 'Noisy Source' }], employmentContracts: [contract] });
+assert.deepEqual(feb.map((e) => [e.date, e.kind, e.status, e.amount]), [['2026-02-20', 'payslip_tax', 'projected', 895], ['2026-02-27', 'payslip_net', 'projected', 1580]]);
+assert.deepEqual(buildCalendarEvents({ monthKey: '2026-02', payslips: [], creditFacilities: [], transactions: [], entities: [] }), []);
+
+// The financial calendar for the year: the company pays, the household receives.
+const year = financialCalendar({ from: '2026-01-01', to: '2026-02-28', today: '2026-11-29', employmentContracts: [contract], payslips: [] });
+assert.deepEqual(
+  year.map((i) => [i.date, i.title, i.amount, i.entityId]),
+  [
+    ['2026-01-20', 'Social Security for 2025-12 (1 person)', -695, 'ns'], // December 2025's: 11% + 23.75% of 2000
+    ['2026-01-20', 'IRS withheld for 2025-12 (1 person)', -200, 'ns'],
+    ['2026-01-30', 'Salary: Renato Lopes (Manager)', -1580, 'ns'],
+    ['2026-01-30', 'Salary in: Renato Lopes (Manager)', 1580, 'hh'],
+    ['2026-01-30', 'Meal cards (1 person)', -210, 'ns'],
+    ['2026-02-20', 'Social Security for 2026-01 (1 person)', -695, 'ns'],
+    ['2026-02-20', 'IRS withheld for 2026-01 (1 person)', -200, 'ns'],
+    ['2026-02-27', 'Salary: Renato Lopes (Manager)', -1580, 'ns'],
+    ['2026-02-27', 'Salary in: Renato Lopes (Manager)', 1580, 'hh'],
+    ['2026-02-27', 'Meal cards (1 person)', -200, 'ns'],
+  ],
+);
+// A stored payslip of the owner's contract lands in his household too.
+assert.ok(financialCalendar({ from: '2026-03-01', to: '2026-03-31', today: '2026-11-29', employmentContracts: [contract], payslips: [march] }).some((i) => i.title.startsWith('Salary in') && i.amount === 1500 && i.entityId === 'hh'));
+
+// Inactive subscriptions are out; the payer's money moves, not the owner's.
+const subs = financialCalendar({ from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', subscriptions: [{ id: 's1', entityId: 'ns', paidByEntityId: 'hh', name: 'Figma', amount: 15, frequency: 'monthly', billingDay: 3, billingMonth: 1, active: true }, { id: 's2', entityId: 'ns', name: 'Old', amount: 9, frequency: 'monthly', billingDay: 3, billingMonth: 1, active: false }] });
+assert.deepEqual(subs.map((i) => [i.title, i.entityId]), [['Figma', 'hh']]);
+
+// The balance runs from the accounts' date: what came before is already in it.
+const items = [
+  { key: 'a', kind: 'payslip', date: '2026-01-05', title: 'before', amount: -100, plan: false },
+  { key: 'b', kind: 'payslip', date: '2026-01-09', title: 'on the day', amount: -100, plan: false },
+  { key: 'c', kind: 'payment_in', date: '2026-01-11', title: 'after', amount: 500, plan: false },
+];
+assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [undefined, undefined, 1500]);
+
+// Two people: one Social Security, one IRS and one meal-card line for the company, as the bank pays them.
+const marisa = { ...contract, id: 'ec2', workerName: 'Marisa', roleTitle: 'Admin', isOwnerIncome: false, baseGrossMonthly: 1000, mealPaymentMethod: 'none' };
+const two = financialCalendar({ from: '2026-02-20', to: '2026-02-20', today: '2026-11-29', employmentContracts: [contract, marisa], payslips: [] });
+assert.deepEqual(two.map((i) => [i.title, i.amount]), [['Social Security for 2026-01 (2 people)', -1042.5], ['IRS withheld for 2026-01 (2 people)', -300]]);
+
+// Terms from January 2026: December 2025 is still projected for its taxes on 20 January (at January's terms).
+const versioned = { ...contract, versions: [{ effectiveFrom: '2026-01', baseGrossMonthly: 2000 }] };
+assert.deepEqual(projectedPayroll([versioned], [], ['2025-11', '2025-12', '2026-01'], { monthBefore: true }).map((p) => p.monthKey), ['2025-12', '2026-01']);
+assert.deepEqual(projectedPayroll([versioned], [], ['2025-12', '2026-01']).map((p) => p.monthKey), ['2026-01']);
+assert.ok(financialCalendar({ from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', employmentContracts: [versioned], payslips: [] }).some((i) => i.title === 'Social Security for 2025-12 (1 person)'));
+
+// Connecting the dots: with the statements in, each item takes its bank movement's date and amount.
+const bankTx = (id, date, amount, entityId = 'ns', extra = {}) => ({ id, userId: 'b', entityId, accountId: 'a1', facilityId: '', payslipId: '', date, description: id, category: 'Payroll', type: 'payroll', amount, status: 'cleared', ...extra });
+const withBank = financialCalendar({
+  from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', employmentContracts: [contract], payslips: [],
+  transactions: [
+    bankTx('SS DEZ', '2026-01-19', -695),
+    bankTx('AT IRS', '2026-01-20', -198.4), // within 3%
+    bankTx('SALARIO', '2026-01-30', -1580, 'ns', { driveWebViewLink: 'https://drive.google.com/file/d/x/view' }),
+    bankTx('EDENRED', '2026-02-12', -210), // 13 days late: not this one
+    bankTx('SALARIO IN', '2026-01-30', 1580, 'hh'),
+  ],
+});
+assert.deepEqual(
+  withBank.map((i) => [i.date, i.title, i.amount, i.projected, i.actual?.transactionId ?? '']),
+  [
+    ['2026-01-19', 'Social Security for 2025-12 (1 person)', -695, false, 'SS DEZ'],
+    ['2026-01-20', 'IRS withheld for 2025-12 (1 person)', -198.4, false, 'AT IRS'],
+    ['2026-01-30', 'Salary: Renato Lopes (Manager)', -1580, false, 'SALARIO'],
+    ['2026-01-30', 'Salary in: Renato Lopes (Manager)', 1580, false, 'SALARIO IN'],
+    ['2026-01-30', 'Meal cards (1 person)', -210, true, ''],
+  ],
+);
+assert.equal(withBank[2].actual.link, 'https://drive.google.com/file/d/x/view');
+
+console.log("ok  year calendar: pay projected from the contracts (December's taxes too), summed as the bank pays it, matched to the bank, the balance from the accounts' date");

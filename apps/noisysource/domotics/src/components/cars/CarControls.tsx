@@ -33,6 +33,8 @@ export default function CarControls({ car, notify, onPatch }: Props) {
     try {
       const r = (await teslaCommandFn({ vin: car.vin, action, value })).data;
       if (patch) onPatch(patch);
+      // Woken: Tesla says it's online, so the buttons come back at once.
+      if (action === 'wake' && r.state) onPatch({ state: r.state });
       notify(r.message ?? done ?? 'Feito.');
     } catch (err) {
       notify(`Tesla: ${(err as Error).message}`);

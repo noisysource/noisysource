@@ -4,6 +4,26 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## In progress (2026-11-29, night): connecting the dots with the bank (branch `agent/finhub-actuals`)
+- Projected payroll as the bank pays it: salaries one per person; **Social Security** (employee + employer) and **IRS withheld** one line each per company and due date; **Meal cards** one line per company and pay date.
+- December's taxes (paid 20 January) are projected too: the calendars ask `projectedPayroll` for the month before the contract's first version (`monthBefore`), at that version's terms.
+- Once the statements are in, `withActuals` (utils/financialCalendar.ts) matches each money item to its bank movement (same company, same direction, amount within 3% or €1, date within 7 days, closest; each movement once): the item takes the real date and amount and shows **on the bank** (a link when the movement has its document). Nothing is written: it's worked out on every view. Atlas only imports the statements.
+- Not yet: stored payslips' tax lines are still one per person (IRS and SS together), so they won't match the bank's per-company payments.
+
+## In progress (2026-11-29): support documents (branch `agent/finhub-support-docs`)
+- Every income/expense bank movement needs a document; one without shows **No support document** in the ledger and counts as undocumented (Support Documents page, with totals). Transfers, loan payments and payroll don't need one.
+- `supportDocuments` collection: the accountant's requested movements, found (Drive link, required) or missing. Atlas proposes `supportDocs` + `supportRequest` on an import; "Record these" writes them and links the matching bank movement (same amount, ±5 days, the company's). On the page he can paste a Drive link for a missing one.
+- Financial calendar: projected items say "projected, no document".
+- Rules tests added, **not run here**: run `pnpm test:rules:finhub`.
+- Atlas side: `finhub_support_documents` (Atlas #415: finds, copies into Drive's "Support documents/YEAR/MONTH" on one OK, sends) and the "Find support documents" skill.
+
+## In progress (2026-11-29): the whole year in the calendars (branch `agent/finhub-year-calendar`)
+- Financial calendar opens on "This year" (1 Jan to 31 Dec, the past included); the forward windows stay.
+- The balance starts from the accounts' `balance` on their `lastReconciledDate` (the opening balance Atlas set up, until the statements come in) and runs through every movement after it, including those before the window: the header shows that figure and date, today's balance and the year end.
+- Salaries for months without a payslip are projected from the employment contracts (`projectedPayroll` in `utils/financeMath.ts`): net to the bank, the meal card load, and IRS + Social Security on the 20th of the next month. The owner's pay (`isOwnerIncome`) also lands in his household. A stored payslip replaces the projection for its month. The payslip calendar shows them as "Projected (no payslip yet)".
+- Fixed: inactive subscriptions were still in the calendar; a subscription's money now leaves its `paidByEntityId`.
+- Not counted yet: one-off expenses and anything only in the bank statements (that's Atlas's statement pass, the last step).
+
 ## In progress (2026-11-27, late): calendar balance + plans from Atlas (branch `agent/finhub-calendar-plans`)
 - Financial calendar: a company picker (or All); "balance now" = that company's accounts' `balance`, then the balance after each movement (`withBalance`), in red below zero. Every money item carries its `entityId`.
 - Atlas proposes days off and trips (`daysOff[]`, `trips[]` on an import); "Add to the calendar" in From Atlas runs `calendarPlanOf`: weekdays only, days already off kept, the trip's company matched by name.

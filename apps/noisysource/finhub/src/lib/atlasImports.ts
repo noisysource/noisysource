@@ -9,6 +9,7 @@
 import type { CommittedSnapshot } from '../utils/committed';
 import type { ClientContract, DaysWorked } from '../utils/clientContracts';
 import type { DaysOffDraft, TripDraft } from '../utils/financialCalendar';
+import type { SupportDraft, SupportRequest } from '../utils/supportDocuments';
 import {
   collection,
   doc,
@@ -84,6 +85,9 @@ export interface AtlasImport {
   /** Plans for the financial calendar ("I'm off 22 Dec to 2 Jan", "a trip to Brussels"), from Atlas. */
   daysOff: DaysOffDraft[];
   trips: TripDraft[];
+  /** What Atlas found for the movements the accountant asked about, and the request itself. */
+  supportDocs: SupportDraft[];
+  supportRequest: SupportRequest;
   /** Which agent proposed it. */
   createdBy: 'atlas' | 'claude-code';
   createdAtMs: number;
@@ -389,6 +393,32 @@ export const tripsOf = (raw: unknown): TripDraft[] =>
     })
     .filter((t) => t.title && DAY.test(t.startDate) && DAY.test(t.endDate));
 
+export const supportDocsOf = (raw: unknown): SupportDraft[] =>
+  list(raw, 100)
+    .map((v) => {
+      const x = obj(v);
+      const link = str(x.driveWebViewLink, 500);
+      return {
+        date: str(x.date, 10),
+        amount: Math.round(num(x.amount) * 100) / 100,
+        description: str(x.description, 200),
+        entityHint: str(x.entityHint, 120),
+        status: x.status === 'found' && /^https:\/\/(drive|docs)\.google\.com\//.test(link) ? ('found' as const) : ('missing' as const),
+        fileName: str(x.fileName, 200),
+        driveFileId: str(x.driveFileId, 200),
+        driveWebViewLink: /^https:\/\/(drive|docs)\.google\.com\//.test(link) ? link : '',
+        foundIn: str(x.foundIn, 60),
+        notes: str(x.notes, 500),
+      };
+    })
+    .filter((d) => DAY.test(d.date) && d.amount !== 0);
+
+export const supportRequestOf = (raw: unknown): SupportRequest => {
+  const x = obj(raw);
+  const at = str(x.receivedAt, 10);
+  return { from: str(x.from, 200), subject: str(x.subject, 200), receivedAt: DAY.test(at) ? at : '' };
+};
+
 export const atlasImportOf = (id: string, raw: unknown): AtlasImport => {
   const d = obj(raw);
   return {
@@ -407,6 +437,8 @@ export const atlasImportOf = (id: string, raw: unknown): AtlasImport => {
     daysWorked: daysWorkedOf(d.daysWorked),
     daysOff: daysOffOf(d.daysOff),
     trips: tripsOf(d.trips),
+    supportDocs: supportDocsOf(d.supportDocs),
+    supportRequest: supportRequestOf(d.supportRequest),
     createdBy: d.createdBy === 'claude-code' ? 'claude-code' : 'atlas',
     createdAtMs: millis(d.createdAt),
   };
@@ -445,7 +477,9 @@ export { entityForHint, entityKey } from '../utils/entityMatch';
 export const countsOf = (i: AtlasImport): string => {
   const lines = i.statements.reduce((n, s) => n + s.lines.length, 0);
   const days = i.daysWorked.reduce((n, d) => n + d.days, 0);
+  const found = i.supportDocs.filter((s) => s.status === 'found').length;
   const parts = [
+    i.supportDocs.length > 0 ? `${found} of ${i.supportDocs.length} support document${i.supportDocs.length === 1 ? '' : 's'} found` : '',
     i.daysOff.length > 0 ? `${i.daysOff.length} day${i.daysOff.length === 1 ? '' : 's'}-off span${i.daysOff.length === 1 ? '' : 's'}` : '',
     i.trips.length > 0 ? `${i.trips.length} trip${i.trips.length === 1 ? '' : 's'}` : '',
     i.daysWorked.length > 0 ? `${days} day${days === 1 ? '' : 's'} worked` : '',

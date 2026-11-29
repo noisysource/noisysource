@@ -2,22 +2,16 @@ import { onMessagePublished } from "firebase-functions/v2/pubsub";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 import { google } from "googleapis";
+import { planCutoff, type BudgetNotification } from "./billingCutoffLogic";
 
 if (!admin.apps.length) admin.initializeApp();
 
-// Deliberately narrow: only the discretionary metered APIs that caused the
-// ~€500 Routes API incident, never core services (Firestore, Hosting, Auth,
-// Functions) — the site must stay up even if this fires.
+// The metered APIs behind the ~€500 Routes incident, switched off first when
+// the whole account crosses its cap. Since 29/11/2026 the cutoff then also
+// unlinks billing (billingCutoffLogic.ts): Renato would rather lose a service
+// than pay. The sites go down with it.
 const MANAGED_PROJECTS = ["kidclub-dev", "rainbow-prod-2454b"];
 const DISCRETIONARY_SERVICES = ["places.googleapis.com", "routes.googleapis.com"];
-
-interface BillingBudgetNotification {
-  budgetDisplayName?: string;
-  costAmount?: number;
-  budgetAmount?: number;
-  currencyCode?: string;
-  alertThresholdExceeded?: number;
-}
 
 async function disableDiscretionaryServices(): Promise<string[]> {
   const auth = new google.auth.GoogleAuth({
@@ -42,17 +36,39 @@ async function disableDiscretionaryServices(): Promise<string[]> {
   return disabled;
 }
 
-async function notifyRenato(costAmount: number, budgetAmount: number, currency: string, disabled: string[]) {
-  const db = admin.firestore();
-  await db.collection("_apps/arcoiris/emailOutbox").add({
+/**
+ * Unlinks each project from its billing account: everything in it stops.
+ * Needs roles/billing.projectManager on each project (billing-cutoff.tf).
+ */
+async function cutOffBilling(projects: string[]): Promise<string[]> {
+  const auth = new google.auth.GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+  const billing = google.cloudbilling({ version: "v1", auth: (await auth.getClient()) as any });
+  const cut: string[] = [];
+  for (const project of projects) {
+    try {
+      const info = await billing.projects.getBillingInfo({ name: `projects/${project}` });
+      if (info.data.billingEnabled === false) continue;
+      await billing.projects.updateBillingInfo({ name: `projects/${project}`, requestBody: { billingAccountName: "" } });
+      cut.push(project);
+      logger.warn(`[billingCutoff] billing cut off for ${project}`);
+    } catch (err: any) {
+      // Keep going: one refusal mustn't leave the other projects billing.
+      logger.error(`[billingCutoff] could not cut off ${project}: ${err.message ?? err}`);
+    }
+  }
+  return cut;
+}
+
+async function notifyCutOff(budget: string, costAmount: number, budgetAmount: number, currency: string, cut: string[]) {
+  await admin.firestore().collection("_apps/arcoiris/emailOutbox").add({
     to: "admin@kidclub.pt",
-    subject: `[Billing cutoff fired] Spend hit ${currency}${budgetAmount} — Places/Routes disabled`,
+    subject: `[Billing cutoff] ${budget} hit ${currency}${budgetAmount}: billing cut off`,
     html: `
-      <p>The combined dev+prod billing budget crossed ${currency}${budgetAmount} (currently ${currency}${costAmount}).</p>
-      <p>Discretionary metered APIs disabled just now:</p>
-      <ul>${disabled.map((d) => `<li>${d}</li>`).join("") || "<li>(none — already disabled)</li>"}</ul>
-      <p>Core services (Firestore, Hosting, Auth, Functions) were <strong>not</strong> touched — the site stays up.</p>
-      <p>These stay disabled until manually re-enabled in the GCP Console, once spend and root cause are reviewed.</p>
+      <p>The budget "${budget}" reached ${currency}${costAmount} (cap ${currency}${budgetAmount}).</p>
+      <p>Cut off from billing just now (everything in them is stopped):</p>
+      <ul>${cut.map((p) => `<li>${p}</li>`).join("") || "<li>(none: already off, or refused; see the function logs)</li>"}</ul>
+      <p>To bring a project back: Cloud console, Billing, Account management, link the project to NoisySource Central Billing again, once the cause is found.
+      Google warns resources might be deleted if a project stays without billing, so don't leave it unlinked for long.</p>
     `,
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
@@ -75,6 +91,8 @@ export const billingCutoff = projectId !== "kidclub-dev" ? undefined : onMessage
   {
     topic: "billing-budget-cutoff-trigger",
     region: "europe-west3",
+    // The email is given 20 s to leave before billing is cut.
+    timeoutSeconds: 120,
     // Must be set here, not just in Terraform's service_config: firebase
     // deploy doesn't read the Terraform-managed service account, and will
     // silently fall back to the default compute SA (which lacks
@@ -82,21 +100,25 @@ export const billingCutoff = projectId !== "kidclub-dev" ? undefined : onMessage
     serviceAccount: "billing-cutoff-agent@kidclub-dev.iam.gserviceaccount.com",
   },
   async (event) => {
-    const data = (event.data.message.json ?? {}) as BillingBudgetNotification;
+    const data = (event.data.message.json ?? {}) as BudgetNotification;
     const costAmount = data.costAmount ?? 0;
     const budgetAmount = data.budgetAmount ?? 0;
     const currency = data.currencyCode === "EUR" ? "€" : `${data.currencyCode ?? ""} `;
+    const plan = planCutoff(data);
 
-    logger.info("[billingCutoff] budget notification received", { costAmount, budgetAmount });
+    logger.info("[billingCutoff] budget notification received", { budget: data.budgetDisplayName, costAmount, budgetAmount, plan: plan.kind });
+    if (plan.kind === "none") return;
 
-    // Billing budgets publish on every recalculation, not just threshold
-    // crossings — this includes the 60%/€30 informational alert (which
-    // Renato already gets natively via the budget's default IAM-recipient
-    // email) and routine updates well under budget. Only act at the actual
-    // €50 hard line.
-    if (budgetAmount <= 0 || costAmount < budgetAmount) return;
-
-    const disabled = await disableDiscretionaryServices();
-    await notifyRenato(costAmount, budgetAmount, currency, disabled);
+    // The whole account over the line: first the metered APIs (as before), then billing itself.
+    if (plan.kind === "all") {
+      const disabled = await disableDiscretionaryServices();
+      logger.warn("[billingCutoff] metered APIs disabled", { disabled });
+    }
+    // The email is queued before billing goes, since this project may be among them.
+    // Google's own budget email (threshold at 100%) goes out regardless.
+    const name = data.budgetDisplayName ?? "budget";
+    await notifyCutOff(name, costAmount, budgetAmount, currency, plan.projects);
+    await new Promise((r) => setTimeout(r, 20_000));
+    await cutOffBilling(plan.projects);
   },
 );

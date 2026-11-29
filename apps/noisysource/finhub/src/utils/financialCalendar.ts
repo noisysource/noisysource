@@ -4,6 +4,8 @@
 // Atlas writes the plans to a "FinHub" Google calendar and shows all of it beside his other
 // calendars; FinHub shows only this. Pure.
 
+import type { EmploymentContract, LedgerTransaction } from '../types/finance';
+import { addMonths, projectedPayroll } from './financeMath';
 import { addDays, endDateOf, projectContract, type ClientContract, type ContractHandover, type DayOff, type DayOffKind } from './clientContracts';
 
 export type TripStatus = 'planned' | 'booked' | 'done' | 'cancelled';
@@ -57,6 +59,8 @@ export interface CalendarItem {
   entityId?: string;
   /** With withBalance: the balance after this movement. */
   balance?: number;
+  /** The real bank movement it turned out to be (once the statements are in): its date and amount win. */
+  actual?: { transactionId: string; date: string; amount: number; description: string; link: string };
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -122,8 +126,12 @@ export const financialCalendar = (input: {
   readonly trips?: readonly Trip[];
   readonly contracts?: readonly ClientContract[];
   readonly handovers?: readonly ContractHandover[];
-  readonly payslips?: readonly { id: string; entityId?: string; employeeName: string; payDate: string; taxDueDate: string; netPay: number; employeeWithholdings: number; employerTaxes: number }[];
-  readonly subscriptions?: readonly { id: string; entityId?: string; name: string; amount: number; frequency: string; billingDay: number; billingMonth: number; status?: string }[];
+  /** Months without a payslip get the contract's pay, projected; the owner's pay also lands in his household. */
+  readonly employmentContracts?: readonly EmploymentContract[];
+  /** The bank's movements (from the statements): each money item is matched to its real one. */
+  readonly transactions?: readonly LedgerTransaction[];
+  readonly payslips?: readonly { id: string; entityId?: string; contractId?: string; employeeName: string; payDate: string; taxDueDate: string; netPay: number; employeeWithholdings: number; employerTaxes: number }[];
+  readonly subscriptions?: readonly { id: string; entityId?: string; paidByEntityId?: string; active?: boolean; name: string; amount: number; frequency: string; billingDay: number; billingMonth: number; status?: string }[];
   readonly loans?: readonly { id: string; entityId?: string; name: string; monthlyPayment: number; dueDay: number; maturityDate: string; status?: string }[];
 }): CalendarItem[] => {
   const { from, to } = input;
@@ -153,16 +161,45 @@ export const financialCalendar = (input: {
     items.push({ key: `contractend:${c.id}`, kind: 'payment_in', date: end, title: `${c.clientName}: ${p.projectedEnd ? 'the days run out' : 'the period ends'}`, projected: true, plan: false });
   }
 
+  const employment = input.employmentContracts ?? [];
+  const ownerHome = (contractId?: string) => {
+    const c = employment.find((x) => x.id === contractId);
+    return c?.isOwnerIncome ? c.personalEntityId || '' : '';
+  };
   for (const s of input.payslips ?? []) {
     if (s.payDate) items.push({ key: `pay:${s.id}`, kind: 'payslip', date: s.payDate, title: `Salary: ${s.employeeName}`, amount: -s.netPay, plan: false, entityId: s.entityId });
+    const home = ownerHome(s.contractId);
+    if (s.payDate && home) items.push({ key: `payin-salary:${s.id}`, kind: 'payslip', date: s.payDate, title: `Salary in: ${s.employeeName}`, amount: s.netPay, plan: false, entityId: home });
     if (s.taxDueDate) items.push({ key: `tax:${s.id}`, kind: 'tax', date: s.taxDueDate, title: `IRS and Social Security: ${s.employeeName}`, amount: -((s.employeeWithholdings || 0) + (s.employerTaxes || 0)), plan: false, entityId: s.entityId });
   }
 
+  // Pay from the contracts for months without a payslip (from the month before, for its taxes).
+  // Salaries are one transfer each; the bank pays the meal cards, Social Security and IRS once
+  // per company and date, so those are summed the same way (and so they match the statement).
+  const together = new Map<string, CalendarItem & { people: number }>();
+  const add = (key: string, base: Omit<CalendarItem, 'amount'>, amount: number) => {
+    if (!(amount > 0)) return;
+    const was = together.get(key);
+    if (was) {
+      was.amount = Math.round(((was.amount ?? 0) - amount) * 100) / 100;
+      was.people += 1;
+    } else together.set(key, { ...base, amount: -amount, people: 1 });
+  };
+  for (const p of projectedPayroll(employment, input.payslips ?? [], monthsBetween(addMonths(from.slice(0, 7), -1), to), { monthBefore: true })) {
+    items.push({ key: `projpay:${p.key}`, kind: 'payslip', date: p.payDate, title: `Salary: ${p.employeeName}`, amount: -p.cashToBank, projected: true, plan: false, entityId: p.entityId });
+    if (p.personalEntityId) items.push({ key: `projin:${p.key}`, kind: 'payslip', date: p.payDate, title: `Salary in: ${p.employeeName}`, amount: p.cashToBank, projected: true, plan: false, entityId: p.personalEntityId });
+    add(`meal:${p.entityId}:${p.payDate}`, { key: `projmeal:${p.entityId}:${p.monthKey}`, kind: 'payslip', date: p.payDate, title: 'Meal cards', projected: true, plan: false, entityId: p.entityId }, p.mealCard);
+    add(`ss:${p.entityId}:${p.taxDueDate}`, { key: `projss:${p.entityId}:${p.monthKey}`, kind: 'tax', date: p.taxDueDate, title: `Social Security for ${p.monthKey}`, projected: true, plan: false, entityId: p.entityId }, p.socialSecurity);
+    add(`irs:${p.entityId}:${p.taxDueDate}`, { key: `projirs:${p.entityId}:${p.monthKey}`, kind: 'tax', date: p.taxDueDate, title: `IRS withheld for ${p.monthKey}`, projected: true, plan: false, entityId: p.entityId }, p.irs);
+  }
+  for (const { people, ...i } of together.values()) items.push({ ...i, title: `${i.title} (${people} ${people === 1 ? 'person' : 'people'})` });
+
   for (const s of input.subscriptions ?? []) {
-    if (s.status && s.status !== 'active') continue;
+    if (s.active === false || (s.status && s.status !== 'active')) continue;
     for (const m of monthsBetween(from, to)) {
       if (s.frequency === 'annual' && Number(m.slice(5)) !== s.billingMonth) continue;
-      items.push({ key: `sub:${s.id}:${m}`, kind: 'subscription', date: dayIn(m, s.billingDay), title: s.name, amount: -s.amount, plan: false, entityId: s.entityId });
+      // The money leaves whoever pays it (a household card can pay a company's subscription).
+      items.push({ key: `sub:${s.id}:${m}`, kind: 'subscription', date: dayIn(m, s.billingDay), title: s.name, amount: -s.amount, plan: false, entityId: s.paidByEntityId || s.entityId });
     }
   }
 
@@ -175,14 +212,41 @@ export const financialCalendar = (input: {
     }
   }
 
-  return items.filter(inRange).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+  const sorted = items.filter(inRange).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+  if (!input.transactions?.length) return sorted;
+  // The real dates can reorder them.
+  return withActuals(sorted, input.transactions).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
 };
 
-/** The balance after each movement, in date order, from what the accounts hold now. */
-export const withBalance = (items: readonly CalendarItem[], start: number): CalendarItem[] => {
+const daysApart = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
+
+/**
+ * Connects the dots once the statements are in: each money item finds its bank movement (the
+ * same company, money the same way, the amount within 3% or €1, the date within 7 days; the
+ * closest), and from then on shows that one's date and amount. Each movement is used once.
+ */
+export const withActuals = (items: readonly CalendarItem[], txs: readonly LedgerTransaction[]): CalendarItem[] => {
+  const taken = new Set<string>();
+  return items.map((i) => {
+    if (typeof i.amount !== 'number' || i.plan) return i;
+    const want = i.amount;
+    const near = txs
+      .filter((t) => !taken.has(t.id) && (!i.entityId || t.entityId === i.entityId) && Math.sign(t.amount) === Math.sign(want) && Math.abs(t.amount - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= 7)
+      .sort((a, b) => Math.abs(a.amount - want) - Math.abs(b.amount - want) || daysApart(a.date, i.date) - daysApart(b.date, i.date))[0];
+    if (!near) return i;
+    taken.add(near.id);
+    return { ...i, date: near.date, amount: near.amount, projected: false, actual: { transactionId: near.id, date: near.date, amount: near.amount, description: near.description, link: near.driveWebViewLink ?? '' } };
+  });
+};
+
+/**
+ * The balance after each movement, in date order. `start` is what the accounts held on `asOf`
+ * (their last reconciliation): movements on or before it are already in it, so they get none.
+ */
+export const withBalance = (items: readonly CalendarItem[], start: number, asOf = ''): CalendarItem[] => {
   let balance = start;
   return items.map((i) => {
-    if (typeof i.amount !== 'number') return i;
+    if (typeof i.amount !== 'number' || i.date <= asOf) return i;
     balance = Math.round((balance + i.amount) * 100) / 100;
     return { ...i, balance };
   });

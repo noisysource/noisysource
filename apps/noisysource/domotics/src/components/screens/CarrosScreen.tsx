@@ -56,6 +56,8 @@ const DEMO_CHARGING: TeslaChargingResult = {
     fullRangeKm: 527,
     fullRangeByMonth: [{ month: '2026-10', km: 531 }, { month: '2026-11', km: 527 }],
     capacityKwh: null,
+    driving: { from: Date.now() - 30 * DAY, to: Date.now() - DAY, km: 612, socUsed: 148, kmPerPct: 4.14, fullKm: 414 },
+    drivingByMonth: [{ month: '2026-11', from: Date.now() - 28 * DAY, to: Date.now() - DAY, km: 612, socUsed: 148, kmPerPct: 4.14, fullKm: 414 }],
     readings: 14,
   }],
 };
@@ -88,7 +90,7 @@ export default function CarrosScreen({ canUse, notify }: Props) {
     setBusy(true);
     setChargingBusy(true);
     try {
-      const r = (await teslaVehiclesFn({})).data;
+      const r = (await teslaVehiclesFn({ refresh: manual })).data;
       setConnected(r.connected);
       setCars(r.cars);
       if (r.callCap) setUsage({ calls: r.callsToday ?? 0, cap: r.callCap });
@@ -237,7 +239,7 @@ export default function CarrosScreen({ canUse, notify }: Props) {
         />
       )}
 
-      {car && <ChargingSection vin={car.vin} data={charging} loading={chargingBusy} />}
+      {car && <ChargingSection vin={car.vin} soc={car.soc} ratedKm={car.rangeKm} data={charging} loading={chargingBusy} />}
 
       {usage && (
         <p className="text-xs text-zinc-500">Chamadas à Tesla hoje: {usage.calls} de {usage.cap}. Um carro a dormir não é acordado: mostra a última leitura.</p>
