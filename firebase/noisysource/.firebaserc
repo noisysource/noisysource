@@ -10,7 +10,7 @@
         "tasks": ["noisysource-dev-board"],
         "website":  ["noisysource-dev-web"],
         "finhub": ["noisysource-dev-strata"],
-        "platform": ["noisysource-dev-kidclub"]
+        "platform": ["noisysource-dev-platform"]
       }
     },
     "noisysource-prod": {

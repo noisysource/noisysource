@@ -14,6 +14,9 @@ functions fails, not because of this app: the deployer can't read `TESLA_CLIENT_
 `noisysource-dev`. Until that is fixed `platformCreateBooking` isn't on dev, so a signed-in booking
 fails there; the browser demonstration is unaffected.
 
+The dev site is `noisysource-dev-platform` (2026-11-29): the first name, `noisysource-dev-kidclub`, is reserved by
+another Firebase project, and Terraform couldn't create it.
+
 ## Done (in this branch, not merged)
 - First working version of the multi-company platform: the parent flow (service → request →
   options with prices → booking → my bookings), the company back office (bookings, offers with
@@ -23,7 +26,7 @@ fails there; the browser demonstration is unaffected.
 - Demonstration mode in the browser with five mock companies (no sign-in, no backend).
 - Installable on phones and tablets (manifest, icons, service worker, install button).
 - Backend: `platformCreateBooking`, the `platform_*` rules, hosting target `platform`
-  (dev site `noisysource-dev-kidclub`), dev pipeline and `deploy-parts.mjs`.
+  (dev site `noisysource-dev-platform`), dev pipeline and `deploy-parts.mjs`.
 
 ## Checked, and not
 - 2026-11-29, first push: the dev deploy failed twice, both fixed in the next commit: the rules didn't compile (`d.service`: `service` is a keyword of the rules language, now `d['service']`), and a `deploy-parts` test asserted something untrue about `packages/shared/lib/platform.ts`.
@@ -37,7 +40,7 @@ fails there; the browser demonstration is unaffected.
 
 ## Before the dev preview works signed in (Renato)
 1. `pnpm test:rules:platform` (needs Java).
-2. After the PR's Terraform created the site, authorize `noisysource-dev-kidclub.web.app` in
+2. After the PR's Terraform created the site, authorize `noisysource-dev-platform.web.app` in
    Firebase Auth (Console → Authentication → Settings → Authorized domains). The demonstration
    works without this.
 3. Sign in as `admin@noisysource.com`, open Plataforma → Abertura e demonstração, create the

@@ -60,6 +60,6 @@ The service worker never caches data. App-store versions are not built.
 
 ## Deploy
 NoisySource unit, **dev only** (like FinHub): a PR into `staging` previews on
-`noisysource-dev-kidclub.web.app`. There is no prod site. The rules and the callable do reach
+`noisysource-dev-platform.web.app`. There is no prod site. The rules and the callable do reach
 `noisysource-prod` on a merge (they are unit-wide), where the platform stays shut: no
 `platform_config/settings`, no companies. `pnpm dev:platform` runs it locally on port 5178.
