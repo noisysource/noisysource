@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Pencil, Plane, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, Pencil, Plane, Plus, Trash2, X } from 'lucide-react';
 import { useTreasury } from '../contexts/TreasuryContext';
 import { formatMoney } from '../utils/financeMath';
 import { addDays, isoDay } from '../utils/clientContracts';
@@ -32,7 +32,7 @@ const STATUSES: TripStatus[] = ['planned', 'booked', 'done', 'cancelled'];
 const daysBetween = (a: string, b: string) => Math.max(1, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1);
 
 export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ createModalOpen, onOpenCreateModal, onCloseCreateModal }) => {
-  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts } = useTreasury();
+  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions } = useTreasury();
   // Whose money the balance follows: one company's accounts, or all of them.
   const [entityId, setEntityId] = useState('all');
   const { contracts, handovers, daysOff, trips, error } = useClientContracts();
@@ -58,10 +58,11 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
         handovers,
         payslips,
         employmentContracts,
+        transactions,
         subscriptions: recurringExpenses,
         loans: creditFacilities,
       }),
-    [from, to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, recurringExpenses, creditFacilities],
+    [from, to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, recurringExpenses, creditFacilities],
   );
   const mine = (id?: string) => entityId === 'all' || id === entityId;
   // The accounts' balance is what they held on their last reconciliation (the opening balance,
@@ -71,7 +72,7 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   // What happened between the reconciliation and the window's start counts too, even if not shown.
   const all = withBalance(
     (reconciled && reconciled < from
-      ? financialCalendar({ from: addDays(reconciled, 1), to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, subscriptions: recurringExpenses, loans: creditFacilities })
+      ? financialCalendar({ from: addDays(reconciled, 1), to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, subscriptions: recurringExpenses, loans: creditFacilities })
       : items
     ).filter((i) => typeof i.amount !== 'number' || mine(i.entityId)),
     startBalance,
@@ -149,7 +150,15 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
                       {i.title}
                       {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
                     </span>
-                    {i.projected ? (
+                    {i.actual ? (
+                      i.actual.link ? (
+                        <a href={i.actual.link} target="_blank" rel="noopener noreferrer" title={`On the bank: ${i.actual.description}. Open its document`} className="shrink-0 inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 hover:text-emerald-200">
+                          on the bank <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span title={`On the bank: ${i.actual.description}`} className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300">on the bank</span>
+                      )
+                    ) : i.projected ? (
                       <span title="Projected: no document yet" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected</span>
                     ) : null}
                     {typeof i.amount === 'number' && (
