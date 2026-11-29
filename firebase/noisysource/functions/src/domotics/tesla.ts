@@ -227,7 +227,7 @@ export const teslaReadHourly = onSchedule({ schedule: "every 60 minutes", timeZo
   try {
     await readCars(Date.now(), true);
   } catch (err) {
-    logger.warn("teslaReadHourly", (err as Error).message);
+    logger.warn("teslaReadHourly failed", (err as Error).message);
   }
 });
 
