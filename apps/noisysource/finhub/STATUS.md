@@ -4,6 +4,13 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## In progress (2026-11-29): the whole year in the calendars (branch `agent/finhub-year-calendar`)
+- Financial calendar opens on "This year" (1 Jan to 31 Dec, the past included); the forward windows stay.
+- The balance starts from the accounts' `balance` on their `lastReconciledDate` (the opening balance Atlas set up, until the statements come in) and runs through every movement after it, including those before the window: the header shows that figure and date, today's balance and the year end.
+- Salaries for months without a payslip are projected from the employment contracts (`projectedPayroll` in `utils/financeMath.ts`): net to the bank, the meal card load, and IRS + Social Security on the 20th of the next month. The owner's pay (`isOwnerIncome`) also lands in his household. A stored payslip replaces the projection for its month. The payslip calendar shows them as "Projected (no payslip yet)".
+- Fixed: inactive subscriptions were still in the calendar; a subscription's money now leaves its `paidByEntityId`.
+- Not counted yet: one-off expenses and anything only in the bank statements (that's Atlas's statement pass, the last step).
+
 ## In progress (2026-11-27, late): calendar balance + plans from Atlas (branch `agent/finhub-calendar-plans`)
 - Financial calendar: a company picker (or All); "balance now" = that company's accounts' `balance`, then the balance after each movement (`withBalance`), in red below zero. Every money item carries its `entityId`.
 - Atlas proposes days off and trips (`daysOff[]`, `trips[]` on an import); "Add to the calendar" in From Atlas runs `calendarPlanOf`: weekdays only, days already off kept, the trip's company matched by name.

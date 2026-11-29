@@ -32,47 +32,58 @@ const STATUSES: TripStatus[] = ['planned', 'booked', 'done', 'cancelled'];
 const daysBetween = (a: string, b: string) => Math.max(1, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1);
 
 export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ createModalOpen, onOpenCreateModal, onCloseCreateModal }) => {
-  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities } = useTreasury();
+  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts } = useTreasury();
   // Whose money the balance follows: one company's accounts, or all of them.
   const [entityId, setEntityId] = useState('all');
   const { contracts, handovers, daysOff, trips, error } = useClientContracts();
-  const [span, setSpan] = useState(60);
+  // 'year': all of this year, the past included; a number: the days ahead from today.
+  const [span, setSpan] = useState<'year' | number>('year');
   const [hidden, setHidden] = useState<Set<CalendarKind>>(new Set());
   const [editing, setEditing] = useState<Trip | null>(null);
   const today = isoDay(new Date());
   const money = (n: number) => formatMoney(n, currencyCode);
   const fail = (what: string) => (e: unknown) => pushToast(`Couldn't ${what}`, e instanceof Error ? e.message : String(e), 'error');
 
+  const from = span === 'year' ? `${today.slice(0, 4)}-01-01` : today;
+  const to = span === 'year' ? `${today.slice(0, 4)}-12-31` : addDays(today, span);
   const items = useMemo(
     () =>
       financialCalendar({
-        from: today,
-        to: addDays(today, span),
+        from,
+        to,
         today,
         daysOff,
         trips,
         contracts,
         handovers,
         payslips,
+        employmentContracts,
         subscriptions: recurringExpenses,
         loans: creditFacilities,
       }),
-    [today, span, daysOff, trips, contracts, handovers, payslips, recurringExpenses, creditFacilities],
+    [from, to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, recurringExpenses, creditFacilities],
   );
   const mine = (id?: string) => entityId === 'all' || id === entityId;
+  // The accounts' balance is what they held on their last reconciliation (the opening balance,
+  // until the bank statements come in): every movement after that date runs from it.
   const startBalance = accounts.filter((a) => mine(a.entityId)).reduce((n, a) => n + (Number(a.balance) || 0), 0);
-  const reconciled = accounts.filter((a) => mine(a.entityId)).map((a) => a.lastReconciledDate).filter(Boolean).sort()[0];
-  // Days off and trips belong to no one's money: always shown. Hidden kinds stay out of the balance too.
-  const shown = withBalance(
-    items.filter((i) => !hidden.has(i.kind) && (typeof i.amount !== 'number' || mine(i.entityId))),
+  const reconciled = accounts.filter((a) => mine(a.entityId)).map((a) => a.lastReconciledDate).filter(Boolean).sort()[0] ?? '';
+  // What happened between the reconciliation and the window's start counts too, even if not shown.
+  const all = withBalance(
+    (reconciled && reconciled < from
+      ? financialCalendar({ from: addDays(reconciled, 1), to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, subscriptions: recurringExpenses, loans: creditFacilities })
+      : items
+    ).filter((i) => typeof i.amount !== 'number' || mine(i.entityId)),
     startBalance,
+    reconciled,
   );
-  const endBalance = [...shown].reverse().find((i) => typeof i.balance === 'number')?.balance ?? startBalance;
+  // Days off and trips belong to no one's money: always shown. A hidden kind still counts in the balance.
+  const shown = all.filter((i) => !hidden.has(i.kind) && (i.endDate ?? i.date) >= from);
+  const balanceOn = (day: string) => [...all].reverse().find((i) => typeof i.balance === 'number' && i.date <= day)?.balance ?? startBalance;
+  const todayBalance = balanceOn(today);
+  const endBalance = balanceOn(to);
   const byDay = new Map<string, CalendarItem[]>();
-  for (const i of shown) {
-    const d = i.date < today ? today : i.date;
-    byDay.set(d, [...(byDay.get(d) ?? []), i]);
-  }
+  for (const i of shown) byDay.set(i.date < from ? from : i.date, [...(byDay.get(i.date < from ? from : i.date) ?? []), i]);
   const inflow = shown.reduce((n, i) => n + (i.amount && i.amount > 0 ? i.amount : 0), 0);
   const outflow = shown.reduce((n, i) => n + (i.amount && i.amount < 0 ? -i.amount : 0), 0);
   const toggle = (k: CalendarKind) => setHidden((h) => {
@@ -103,7 +114,8 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
             <option key={e.id} value={e.id}>{e.name}</option>
           ))}
         </select>
-        <select className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-100" value={span} onChange={(e) => setSpan(Number(e.target.value))}>
+        <select className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-100" value={String(span)} onChange={(e) => setSpan(e.target.value === 'year' ? 'year' : Number(e.target.value))}>
+          <option value="year">This year</option>
           <option value={30}>Next 30 days</option>
           <option value={60}>Next 60 days</option>
           <option value={120}>Next 4 months</option>
@@ -118,8 +130,8 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
           </button>
         ))}
         <span className="ml-auto text-xs text-slate-400 font-mono tabular-nums self-center">
-          balance now {money(startBalance)}{reconciled ? ` (accounts as of ${reconciled})` : ''} · in {money(inflow)} · out {money(outflow)} ·{' '}
-          <span className={endBalance < 0 ? 'text-rose-400' : 'text-slate-200'}>after {money(endBalance)}</span>
+          {reconciled ? `${money(startBalance)} on ${reconciled} · ` : ''}today {money(todayBalance)} · in {money(inflow)} · out {money(outflow)} ·{' '}
+          <span className={endBalance < 0 ? 'text-rose-400' : 'text-slate-200'}>{to.slice(5) === '12-31' ? 'year end' : 'after'} {money(endBalance)}</span>
         </span>
       </div>
 
@@ -128,7 +140,7 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
           {byDay.size === 0 && <p className="text-sm text-slate-400">Nothing in this window.</p>}
           {[...byDay.entries()].map(([day, list]) => (
             <div key={day} className="flex gap-4 py-2 border-t border-slate-800 first:border-t-0">
-              <p className="w-28 shrink-0 text-xs text-slate-400 font-mono tabular-nums pt-0.5">{day === today ? 'Today' : dayLabel(day)}</p>
+              <p className={`w-28 shrink-0 text-xs font-mono tabular-nums pt-0.5 ${day < today ? 'text-slate-500' : 'text-slate-400'}`}>{day === today ? 'Today' : dayLabel(day)}</p>
               <ul className="flex-1 space-y-1">
                 {list.map((i) => (
                   <li key={i.key} className="flex items-center gap-2 text-sm">
