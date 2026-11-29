@@ -199,6 +199,8 @@ export function PersonalIncomeView({
           handovers={handovers}
           daysOff={daysOff}
           transactions={transactions}
+          accounts={accounts}
+          entityNames={entityMap}
           otherAnnual={totals.annualGross}
           currencyCode={currencyCode}
           onNavigate={onNavigate}
@@ -692,7 +694,7 @@ export function PersonalIncomeView({
   );
 }
 
-/** A company's income: its client contracts (days handed over, days left, what's still to invoice) and what reached its accounts this year. */
+/** A company's income: its client contracts (days used, days left, what's still to invoice) and what reached its accounts this year. */
 function CompanyIncome({
   companyId,
   companyName,
@@ -700,6 +702,8 @@ function CompanyIncome({
   handovers,
   daysOff,
   transactions,
+  accounts,
+  entityNames,
   otherAnnual,
   currencyCode,
   onNavigate,
@@ -710,6 +714,8 @@ function CompanyIncome({
   handovers: ReturnType<typeof useClientContracts>['handovers'];
   daysOff: ReturnType<typeof useClientContracts>['daysOff'];
   transactions: ReturnType<typeof useTreasury>['transactions'];
+  accounts: ReturnType<typeof useTreasury>['accounts'];
+  entityNames: Map<string, string>;
   otherAnnual: number;
   currencyCode: ReturnType<typeof useTreasury>['currencyCode'];
   onNavigate: PersonalIncomeViewProps['onNavigate'];
@@ -722,7 +728,11 @@ function CompanyIncome({
     .filter((h) => mine.some((c) => c.id === h.contractId) && h.month.startsWith(year))
     .reduce((n, h) => n + h.days * h.dailyRate, 0);
   const toInvoice = rows.filter((r) => r.c.active).reduce((n, r) => n + r.p.toInvoice, 0);
-  const received = transactions.filter((t) => t.entityId === companyId && t.type === 'income' && t.date.startsWith(year) && t.amount > 0);
+  // Its money in: income movements tagged with the company, or on one of its accounts.
+  const companyAccounts = new Set(accounts.filter((a) => a.entityId === companyId).map((a) => a.id));
+  const onItsAccounts = transactions.filter((t) => t.entityId === companyId || companyAccounts.has(t.accountId));
+  const received = onItsAccounts.filter((t) => t.type === 'income' && t.date.startsWith(year) && t.amount > 0);
+  const elsewhere = contracts.filter((c) => c.entityId !== companyId);
   const receivedTotal = received.reduce((n, t) => n + t.amount, 0);
   const byMonth = Array.from({ length: 12 }, (_, i) => {
     const m = `${year}-${String(i + 1).padStart(2, '0')}`;
@@ -737,12 +747,14 @@ function CompanyIncome({
         <div className={kpi}>
           <p className="text-xs text-slate-400">Received in {year}</p>
           <p className="text-2xl font-semibold font-mono tabular-nums text-emerald-400 mt-2">{money(receivedTotal)}</p>
-          <p className="text-xs text-slate-400 mt-2">{received.length} income movements on {companyName}'s accounts</p>
+          <p className="text-xs text-slate-400 mt-2">
+            {onItsAccounts.length === 0 ? `No bank movements for ${companyName} yet: import its statements (From Atlas)` : `${received.length} income movements on ${companyName}'s accounts`}
+          </p>
         </div>
         <div className={kpi}>
-          <p className="text-xs text-slate-400">Handed over to clients in {year}</p>
+          <p className="text-xs text-slate-400">Billed to clients in {year}</p>
           <p className="text-2xl font-semibold font-mono tabular-nums text-slate-50 mt-2">{money(invoicedThisYear)}</p>
-          <p className="text-xs text-slate-400 mt-2">Days worked × rate, without VAT</p>
+          <p className="text-xs text-slate-400 mt-2">The days worked you reported each month (e.g. to Malt) × the daily rate, without VAT</p>
         </div>
         <div className={kpi}>
           <p className="text-xs text-slate-400">Still to invoice</p>
@@ -760,7 +772,7 @@ function CompanyIncome({
         <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-slate-100">Client contracts</h2>
-            <p className="text-xs text-slate-400 mt-0.5">Days handed over, days left and when they run out, at the pace of your calendar</p>
+            <p className="text-xs text-slate-400 mt-0.5">Days used (reported each month), days left and when they run out at the pace of your calendar</p>
           </div>
           <button onClick={() => onNavigate('client_contracts')} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 rounded-lg">
             <span>Manage client contracts</span>
@@ -768,7 +780,12 @@ function CompanyIncome({
           </button>
         </div>
         {rows.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">No client contracts for {companyName}.</div>
+          <div className="p-8 text-center text-xs text-slate-500">
+            No client contracts for {companyName} yet.
+            {elsewhere.length > 0
+              ? ` ${elsewhere.length} ${elsewhere.length === 1 ? 'is' : 'are'} under ${[...new Set(elsewhere.map((c) => entityNames.get(c.entityId) ?? 'another entity'))].join(', ')}: open it in Client Contracts and change its company.`
+              : ' Add one in Client Contracts (e.g. the Malt contract: days, daily rate, period).'}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -807,7 +824,7 @@ function CompanyIncome({
 
       <section className="bg-[#0F172A] border border-slate-800 rounded-xl p-6">
         <h2 className="text-base font-semibold text-slate-100">Received by month, {year}</h2>
-        <p className="text-xs text-slate-400 mt-0.5">Income movements on the bank statements imported so far</p>
+        <p className="text-xs text-slate-400 mt-0.5">{received.length === 0 ? `Nothing yet: it fills in as ${companyName}'s bank statements are imported and committed` : 'Income movements on the bank statements imported so far'}</p>
         <div className="mt-4 grid grid-cols-12 gap-1.5 items-end h-28">
           {byMonth.map((x) => (
             <div key={x.m} className="flex flex-col items-center gap-1 h-full justify-end" title={`${x.m}: ${money(x.total)}`}>
