@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  drivingStretches, realDriving, realDrivingByMonth,
   capacityKwh, consumption, fullRangeByMonth, fullRangeKm, monthTotals, parseChargingHistory,
   type CarReading, type ChargingSession,
 } from "./teslaCharging";
@@ -105,5 +106,42 @@ describe("consumption", () => {
       { vin: "X", t: Date.parse("2026-11-01T11:00:00Z"), odometerKm: 1000 },
       { vin: "X", t: Date.parse("2026-11-10T09:00:00Z"), odometerKm: 1010 },
     ], "X")).toBeUndefined();
+  });
+});
+
+describe("real driving", () => {
+  const H = 3600_000;
+  const t0 = Date.UTC(2026, 10, 20, 8);
+  const r = (h: number, soc: number, odo: number, extra: Partial<CarReading> = {}): CarReading =>
+    ({ vin: "V", t: t0 + h * H, soc, odometerKm: odo, energyAddedKwh: 40, chargingState: "Disconnected", ...extra });
+
+  it("counts drives, skips charges and parked stretches", () => {
+    const reads = [
+      r(0, 80, 1000), r(2, 60, 1080),          // drove 80 km on 20%
+      r(3, 60, 1080),                           // parked: not counted
+      r(5, 90, 1090, { energyAddedKwh: 30 }),   // charged at home: skipped
+      r(8, 70, 1170, { energyAddedKwh: 30 }),   // drove 80 km on 20%
+      r(9, 75, 1171, { energyAddedKwh: 30 }),   // % went up: skipped
+    ];
+    const st = drivingStretches(reads, [], "V");
+    expect(st.map(x => x.km)).toEqual([80, 80]);
+    const d = realDriving(st, t0 + 10 * H, 80)!;
+    expect(d).toMatchObject({ km: 160, socUsed: 40, kmPerPct: 4, fullKm: 400, whPerKm: 200 });
+  });
+
+  it("skips a stretch with a Supercharger session in it", () => {
+    const reads = [r(0, 50, 1000), r(3, 40, 1200)];
+    const sess = [{ id: "s", vin: "V", site: "x", start: t0 + H, kwh: 40, cost: 10, energyCost: 10, otherFees: 0, currency: "EUR", invoiceIds: [] }];
+    expect(drivingStretches(reads, sess, "V")).toEqual([]);
+  });
+
+  it("needs enough driving to say anything", () => {
+    const st = drivingStretches([r(0, 80, 1000), r(1, 78, 1010)], [], "V");
+    expect(realDriving(st, t0 + 2 * H)).toBeUndefined();
+  });
+
+  it("groups by month", () => {
+    const st = drivingStretches([r(0, 80, 1000), r(2, 60, 1080)], [], "V");
+    expect(realDrivingByMonth(st)).toMatchObject([{ month: "2026-11", fullKm: 400 }]);
   });
 });

@@ -219,6 +219,85 @@ export function consumption(sessions: ChargingSession[], readings: CarReading[],
   };
 }
 
+/**
+ * Real driving, from our own readings alone: between two readings of the
+ * same car with no charge in between, the km driven over the battery % used.
+ * That gives km per %, so the real range at 100% (and at the current %)
+ * the way the car is actually driven: speed, cold, heating, all included.
+ *
+ * A stretch counts only if the car moved (1 km or more) and did not charge:
+ * the % went down, the "energy added" of the last charge didn't change (it
+ * does when a new charge starts, at home too), neither reading was taken
+ * while charging, and no Tesla-billed session started in between. Stretches
+ * longer than 2 days are left out: parked drain would swamp the driving.
+ * The drain while parked inside a counted stretch is included, as it is in
+ * real life.
+ */
+export interface DrivingStretch { from: number; to: number; km: number; socUsed: number }
+
+export function drivingStretches(readings: CarReading[], sessions: ChargingSession[], vin: string): DrivingStretch[] {
+  const reads = readings.filter(r => r.vin === vin).sort((a, b) => a.t - b.t);
+  const starts = sessions.filter(s => !s.vin || s.vin === vin).map(s => s.start);
+  const out: DrivingStretch[] = [];
+  for (let i = 1; i < reads.length; i++) {
+    const a = reads[i - 1], b = reads[i];
+    if (a.soc === undefined || b.soc === undefined || a.odometerKm === undefined || b.odometerKm === undefined) continue;
+    if (b.t - a.t > 2 * 24 * 3600_000) continue;
+    const km = b.odometerKm - a.odometerKm;
+    const socUsed = a.soc - b.soc;
+    if (km < 1 || socUsed <= 0 || km / socUsed > 30) continue; // 30 km per % is beyond any Tesla: a missed charge
+    if (a.chargingState === "Charging" || b.chargingState === "Charging") continue;
+    if ((a.energyAddedKwh ?? 0) !== (b.energyAddedKwh ?? 0)) continue;
+    if (starts.some(t => t > a.t && t <= b.t)) continue;
+    out.push({ from: a.t, to: b.t, km, socUsed });
+  }
+  return out;
+}
+
+export interface RealDriving {
+  from: number;
+  to: number;
+  km: number;
+  socUsed: number;
+  kmPerPct: number;
+  /** Real km on a full battery, driving the way the car was driven. */
+  fullKm: number;
+  /** Wh per km at the plug (the capacity estimate includes charging losses); absent until the capacity is known. */
+  whPerKm?: number;
+}
+
+function summarizeStretches(st: DrivingStretch[], capacity?: number): RealDriving | undefined {
+  const km = st.reduce((a, x) => a + x.km, 0);
+  const socUsed = st.reduce((a, x) => a + x.socUsed, 0);
+  // The % is in whole numbers: under ~5% used the rounding is most of it.
+  if (km < 20 || socUsed < 5) return undefined;
+  const kmPerPct = km / socUsed;
+  return {
+    from: Math.min(...st.map(x => x.from)), to: Math.max(...st.map(x => x.to)),
+    km: Math.round(km), socUsed, kmPerPct: round(kmPerPct, 2), fullKm: Math.round(kmPerPct * 100),
+    ...(capacity ? { whPerKm: Math.round((capacity * 1000 * socUsed / 100) / km) } : {}),
+  };
+}
+
+/** Real driving over the last 30 days, or the last year when 30 days isn't enough. */
+export function realDriving(stretches: DrivingStretch[], now: number, capacity?: number): RealDriving | undefined {
+  const month = stretches.filter(x => x.to >= now - 30 * 24 * 3600_000);
+  return summarizeStretches(month, capacity) ?? summarizeStretches(stretches, capacity);
+}
+
+/** Real driving per month (Lisbon), newest first. */
+export function realDrivingByMonth(stretches: DrivingStretch[], capacity?: number): Array<{ month: string } & RealDriving> {
+  const by = new Map<string, DrivingStretch[]>();
+  for (const x of stretches) {
+    const m = lisbonMonth(x.to);
+    by.set(m, [...(by.get(m) ?? []), x]);
+  }
+  return [...by.entries()]
+    .map(([month, st]) => { const d = summarizeStretches(st, capacity); return d ? { month, ...d } : undefined; })
+    .filter((x): x is { month: string } & RealDriving => !!x)
+    .sort((a, b) => b.month.localeCompare(a.month));
+}
+
 /** Range at 100% per month (median of the month's readings): the battery's trend. */
 export function fullRangeByMonth(readings: CarReading[], vin: string): Array<{ month: string; km: number }> {
   const by = new Map<string, number[]>();
