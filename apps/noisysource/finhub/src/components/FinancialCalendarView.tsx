@@ -141,21 +141,25 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
           {[...byDay.entries()].map(([day, list]) => (
             <div key={day} className="flex gap-4 py-2 border-t border-slate-800 first:border-t-0">
               <p className={`w-28 shrink-0 text-xs font-mono tabular-nums pt-0.5 ${day < today ? 'text-slate-500' : 'text-slate-400'}`}>{day === today ? 'Today' : dayLabel(day)}</p>
-              <ul className="flex-1 space-y-1">
+              <ul className="flex-1 min-w-0 space-y-1">
                 {list.map((i) => (
                   <li key={i.key} className="flex items-center gap-2 text-sm">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${KIND[i.kind].dot}`} />
-                    <span className={`flex-1 truncate ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
+                    <span title={i.title} className={`flex-1 min-w-0 truncate ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
                       {i.title}
                       {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
-                      {i.projected ? <span className="ml-2 not-italic text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected, no document</span> : null}
                     </span>
+                    {i.projected ? (
+                      <span title="Projected: no document yet" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected</span>
+                    ) : null}
                     {typeof i.amount === 'number' && (
-                      <span className={`font-mono tabular-nums text-xs ${i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>
+                      <span className={`w-24 shrink-0 text-right font-mono tabular-nums text-xs ${i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>
                     )}
-                    {typeof i.balance === 'number' && (
-                      <span className={`w-28 text-right font-mono tabular-nums text-xs ${i.balance < 0 ? 'text-rose-400' : 'text-slate-500'}`}>→ {money(i.balance)}</span>
-                    )}
+                    {typeof i.balance === 'number' ? (
+                      <span className={`w-28 shrink-0 text-right font-mono tabular-nums text-xs ${i.balance < 0 ? 'text-rose-400' : 'text-slate-500'}`}>→ {money(i.balance)}</span>
+                    ) : typeof i.amount === 'number' ? (
+                      <span className="w-28 shrink-0" />
+                    ) : null}
                   </li>
                 ))}
               </ul>
