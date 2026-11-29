@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, ExternalLink, Pencil, Plane, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, ExternalLink, Pencil, Plane, Plus, Trash2, X } from 'lucide-react';
 import { useTreasury } from '../contexts/TreasuryContext';
 import { formatMoney } from '../utils/financeMath';
 import { addDays, isoDay } from '../utils/clientContracts';
-import { financialCalendar, perDiemOf, withBalance, type CalendarItem, type CalendarKind, type Trip, type TripCost, type TripCostKind, type TripStatus } from '../utils/financialCalendar';
+import { calendarMonths, financialCalendar, perDiemOf, withBalance, type CalendarItem, type CalendarMonth, type CalendarKind, type Trip, type TripCost, type TripCostKind, type TripStatus } from '../utils/financialCalendar';
 import { deleteTrip, newId, saveTrip, useClientContracts } from '../lib/clientContracts';
 
 interface FinancialCalendarViewProps {
@@ -25,6 +25,7 @@ const KIND: Record<CalendarKind, { label: string; dot: string }> = {
 const card = 'bg-[#0F172A] border border-slate-800 rounded-xl';
 const input = 'w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-blue-500';
 const label = 'block text-xs text-slate-400 mb-1';
+const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const COST_KINDS: TripCostKind[] = ['flight', 'hotel', 'transport', 'other'];
 const STATUSES: TripStatus[] = ['planned', 'booked', 'done', 'cancelled'];
@@ -83,8 +84,25 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   const balanceOn = (day: string) => [...all].reverse().find((i) => typeof i.balance === 'number' && i.date <= day)?.balance ?? startBalance;
   const todayBalance = balanceOn(today);
   const endBalance = balanceOn(to);
-  const byDay = new Map<string, CalendarItem[]>();
-  for (const i of shown) byDay.set(i.date < from ? from : i.date, [...(byDay.get(i.date < from ? from : i.date) ?? []), i]);
+  // A plan that started before the window (a trip) shows on the window's first day.
+  const months = calendarMonths(shown.map((i) => (i.date < from ? { ...i, date: from } : i)), balanceOn);
+  const thisMonth = today.slice(0, 7);
+  // Which months are open: by default this month (and, for the windows ahead, every month).
+  const [openMonths, setOpenMonths] = useState<Set<string> | null>(null);
+  const isOpen = (m: string) => (openMonths ? openMonths.has(m) : span === 'year' ? m === thisMonth : true);
+  const toggleMonth = (m: string) => setOpenMonths(() => {
+    const next = new Set(months.map((x) => x.month).filter(isOpen));
+    if (next.has(m)) next.delete(m);
+    else next.add(m);
+    return next;
+  });
+  const [openItems, setOpenItems] = useState<Set<string>>(new Set());
+  const toggleItem = (k: string) => setOpenItems((o) => {
+    const next = new Set(o);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    return next;
+  });
   const inflow = shown.reduce((n, i) => n + (i.amount && i.amount > 0 ? i.amount : 0), 0);
   const outflow = shown.reduce((n, i) => n + (i.amount && i.amount < 0 ? -i.amount : 0), 0);
   const toggle = (k: CalendarKind) => setHidden((h) => {
@@ -130,49 +148,32 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
             <span className={`w-2 h-2 rounded-full ${KIND[k].dot}`} /> {KIND[k].label}
           </button>
         ))}
-        <span className="ml-auto text-xs text-slate-400 font-mono tabular-nums self-center">
+        <span className="ml-auto flex gap-1 self-center">
+          <button onClick={() => setOpenMonths(new Set(months.map((m) => m.month)))} className="px-2 py-1 rounded text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800">Expand all</button>
+          <button onClick={() => setOpenMonths(new Set())} className="px-2 py-1 rounded text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800">Collapse all</button>
+        </span>
+        <span className="w-full text-right text-xs text-slate-400 font-mono tabular-nums">
           {reconciled ? `${money(startBalance)} on ${reconciled} · ` : ''}today {money(todayBalance)} · in {money(inflow)} · out {money(outflow)} ·{' '}
           <span className={endBalance < 0 ? 'text-rose-400' : 'text-slate-200'}>{to.slice(5) === '12-31' ? 'year end' : 'after'} {money(endBalance)}</span>
         </span>
       </div>
 
       <div className="grid xl:grid-cols-3 gap-6">
-        <section className={`${card} p-5 xl:col-span-2`}>
-          {byDay.size === 0 && <p className="text-sm text-slate-400">Nothing in this window.</p>}
-          {[...byDay.entries()].map(([day, list]) => (
-            <div key={day} className="flex gap-4 py-2 border-t border-slate-800 first:border-t-0">
-              <p className={`w-28 shrink-0 text-xs font-mono tabular-nums pt-0.5 ${day < today ? 'text-slate-500' : 'text-slate-400'}`}>{day === today ? 'Today' : dayLabel(day)}</p>
-              <ul className="flex-1 min-w-0 space-y-1">
-                {list.map((i) => (
-                  <li key={i.key} className="flex items-center gap-2 text-sm">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${KIND[i.kind].dot}`} />
-                    <span title={i.title} className={`flex-1 min-w-0 truncate ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
-                      {i.title}
-                      {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
-                    </span>
-                    {i.actual ? (
-                      i.actual.link ? (
-                        <a href={i.actual.link} target="_blank" rel="noopener noreferrer" title={`On the bank: ${i.actual.description}. Open its document`} className="shrink-0 inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 hover:text-emerald-200">
-                          on the bank <ExternalLink className="w-3 h-3" />
-                        </a>
-                      ) : (
-                        <span title={`On the bank: ${i.actual.description}`} className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300">on the bank</span>
-                      )
-                    ) : i.projected ? (
-                      <span title="Projected: no document yet" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected</span>
-                    ) : null}
-                    {typeof i.amount === 'number' && (
-                      <span className={`w-24 shrink-0 text-right font-mono tabular-nums text-xs ${i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>
-                    )}
-                    {typeof i.balance === 'number' ? (
-                      <span className={`w-28 shrink-0 text-right font-mono tabular-nums text-xs ${i.balance < 0 ? 'text-rose-400' : 'text-slate-500'}`}>→ {money(i.balance)}</span>
-                    ) : typeof i.amount === 'number' ? (
-                      <span className="w-28 shrink-0" />
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <section className="xl:col-span-2 space-y-3">
+          {months.length === 0 && <p className={`${card} p-5 text-sm text-slate-400`}>Nothing in this window.</p>}
+          {months.map((m) => (
+            <MonthCard
+              key={m.month}
+              m={m}
+              open={isOpen(m.month)}
+              current={m.month === thisMonth}
+              past={m.month < thisMonth}
+              onToggle={() => toggleMonth(m.month)}
+              today={today}
+              money={money}
+              openItems={openItems}
+              onToggleItem={toggleItem}
+            />
           ))}
         </section>
 
@@ -206,6 +207,125 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
 
       {open && <TripModal key={open.trip.id} initial={open.trip} isNew={open.isNew} entities={entities} onClose={close} fail={fail} />}
     </div>
+  );
+};
+
+const MonthCard: React.FC<{
+  m: CalendarMonth;
+  open: boolean;
+  current: boolean;
+  past: boolean;
+  onToggle: () => void;
+  today: string;
+  money: (n: number) => string;
+  openItems: Set<string>;
+  onToggleItem: (key: string) => void;
+}> = ({ m, open, current, past, onToggle, today, money, openItems, onToggleItem }) => {
+  const byDay = new Map<string, CalendarItem[]>();
+  for (const i of m.items) byDay.set(i.date, [...(byDay.get(i.date) ?? []), i]);
+  const scale = Math.max(m.inflow, m.outflow, 1);
+  return (
+    <div className={`${card} ${current ? 'ring-1 ring-blue-500/40' : ''}`}>
+      <button onClick={onToggle} className="w-full text-left px-5 py-4 flex flex-col gap-3 hover:bg-slate-800/30 rounded-xl">
+        <div className="flex items-center gap-3">
+          {open ? <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
+          <h3 className={`text-sm font-semibold ${past ? 'text-slate-400' : 'text-slate-50'}`}>{monthLabel(m.month)}</h3>
+          {current && <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-blue-950/70 text-blue-300">this month</span>}
+          {m.projected > 0 && <span title="Worked out from the contracts: no document or bank movement yet" className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">{m.projected} projected</span>}
+          <span className="ml-auto grid grid-cols-[auto_auto_auto] gap-x-4 text-xs font-mono tabular-nums text-right">
+            <span className="text-emerald-400">+{money(m.inflow)}</span>
+            <span className="text-slate-300">−{money(m.outflow)}</span>
+            <span className={m.closing < 0 ? 'text-rose-400' : 'text-slate-100'} title="Balance at the end of the month">→ {money(m.closing)}</span>
+          </span>
+        </div>
+        {/* In and out, side by side, to the scale of the bigger one. */}
+        <div className="flex flex-col gap-1">
+          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full bg-emerald-500/70" style={{ width: `${(m.inflow / scale) * 100}%` }} /></div>
+          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full bg-rose-500/60" style={{ width: `${(m.outflow / scale) * 100}%` }} /></div>
+        </div>
+        {m.byKind.length > 0 && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {m.byKind.map((k) => (
+              <span key={k.kind} className="inline-flex items-center gap-1.5 text-slate-400">
+                <span className={`w-2 h-2 rounded-full ${KIND[k.kind].dot}`} />
+                {KIND[k.kind].label}
+                <span className={`font-mono tabular-nums ${k.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{k.amount > 0 ? '+' : ''}{money(k.amount)}</span>
+              </span>
+            ))}
+            <span className={`ml-auto font-mono tabular-nums ${m.net < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>net {m.net > 0 ? '+' : ''}{money(m.net)}</span>
+          </div>
+        )}
+      </button>
+      {open && (
+        <div className="px-5 pb-4">
+          {[...byDay.entries()].map(([day, list]) => (
+            <div key={day} className="flex gap-4 py-2 border-t border-slate-800">
+              <p className={`w-28 shrink-0 text-xs font-mono tabular-nums pt-0.5 ${day < today ? 'text-slate-500' : 'text-slate-400'}`}>{day === today ? 'Today' : dayLabel(day)}</p>
+              <ul className="flex-1 min-w-0 space-y-1">
+                {list.map((i) => (
+                  <ItemRow key={i.key} i={i} money={money} open={openItems.has(i.key)} onToggle={() => onToggleItem(i.key)} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const ItemRow: React.FC<{ i: CalendarItem; money: (n: number) => string; open: boolean; onToggle: () => void }> = ({ i, money, open, onToggle }) => {
+  const parts = i.parts && i.parts.length > 1 ? i.parts : i.parts && i.parts.length === 1 && i.parts[0].label !== i.title ? i.parts : undefined;
+  return (
+    <li>
+      <div className="flex items-center gap-2 text-sm">
+        <span className={`w-2 h-2 rounded-full shrink-0 ${KIND[i.kind].dot}`} />
+        {parts ? (
+          <button onClick={onToggle} title={open ? 'Hide the breakdown' : 'Show the breakdown'} className={`flex-1 min-w-0 truncate text-left inline-flex items-center gap-1 hover:text-slate-50 ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
+            {open ? <ChevronDown className="w-3.5 h-3.5 shrink-0 not-italic" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
+            <span className="truncate">{i.title}</span>
+          </button>
+        ) : (
+          <span title={i.title} className={`flex-1 min-w-0 truncate ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
+            {i.title}
+            {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
+          </span>
+        )}
+        {i.actual ? (
+          i.actual.link ? (
+            <a href={i.actual.link} target="_blank" rel="noopener noreferrer" title={`On the bank: ${i.actual.description}. Open its document`} className="shrink-0 inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 hover:text-emerald-200">
+              on the bank <ExternalLink className="w-3 h-3" />
+            </a>
+          ) : (
+            <span title={`On the bank: ${i.actual.description}`} className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300">on the bank</span>
+          )
+        ) : i.projected ? (
+          <span title="Projected: no document yet" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected</span>
+        ) : null}
+        {typeof i.amount === 'number' && (
+          <span className={`w-24 shrink-0 text-right font-mono tabular-nums text-xs ${i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>
+        )}
+        {typeof i.balance === 'number' ? (
+          <span className={`w-28 shrink-0 text-right font-mono tabular-nums text-xs ${i.balance < 0 ? 'text-rose-400' : 'text-slate-500'}`}>→ {money(i.balance)}</span>
+        ) : typeof i.amount === 'number' ? (
+          <span className="w-28 shrink-0" />
+        ) : null}
+      </div>
+      {parts && open && (
+        <ul className="ml-6 mt-1 mb-2 border-l border-slate-800 pl-3 space-y-0.5">
+          {parts.map((p, n) => (
+            <li key={n} className="flex items-center gap-2 text-xs text-slate-400">
+              <span className="flex-1 min-w-0 truncate" title={p.label}>{p.label}</span>
+              <span className="w-24 shrink-0 text-right font-mono tabular-nums">{money(p.amount)}</span>
+              <span className="w-28 shrink-0" />
+            </li>
+          ))}
+          {typeof i.amount === 'number' && Math.abs(parts.reduce((n, p) => n + p.amount, 0) - i.amount) > 0.01 && (
+            <li className="text-[11px] text-slate-500 italic">Projected {money(parts.reduce((n, p) => n + p.amount, 0))}; the bank paid {money(i.amount)}.</li>
+          )}
+        </ul>
+      )}
+    </li>
   );
 };
 
