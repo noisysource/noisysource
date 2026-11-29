@@ -136,3 +136,16 @@ resource "google_service_account_iam_member" "billing_cutoff_agent_prod_ci_actas
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:github-action-1020915538@rainbow-prod-2454b.iam.gserviceaccount.com"
 }
+
+# Since 29/11/2026 the cutoff also unlinks billing (functions/src/
+# billingCutoffLogic.ts): a project over its €20 cap, or every project when
+# the account passes €50. Unlinking needs resourcemanager.projects.
+# deleteBillingAssignment on each project, which Project Billing Manager
+# holds; nothing on the billing account itself. Applied locally as an owner,
+# like the budgets (CI can't set IAM on the noisysource projects).
+resource "google_project_iam_member" "billing_cutoff_agent_unlink" {
+  for_each = var.manage_combined_budget ? toset(local.capped_projects) : toset([])
+  project  = each.key
+  role     = "roles/billing.projectManager"
+  member   = google_service_account.billing_cutoff_agent[0].member
+}
