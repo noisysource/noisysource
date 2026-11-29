@@ -692,6 +692,9 @@ export interface ProjectedPay {
   socialSecurity: number;
   /** Of which IRS withheld (another payment, per company). */
   irs: number;
+  /** Social Security split: withheld from the pay, and the employer's on top. */
+  employeeSs: number;
+  employerSs: number;
 }
 
 const payslipName = (c: EmploymentContract) => `${c.workerName} (${c.roleTitle})`;
@@ -735,6 +738,8 @@ export function projectedPayroll(
         taxes: b.totalTaxRemittance,
         socialSecurity: Number((b.employeeSs + b.employerSs).toFixed(2)),
         irs: b.employeeIrs,
+        employeeSs: b.employeeSs,
+        employerSs: b.employerSs,
       });
     }
   }
