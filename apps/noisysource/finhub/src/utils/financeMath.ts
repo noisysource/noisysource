@@ -692,6 +692,12 @@ export interface ProjectedPay {
   socialSecurity: number;
   /** Of which IRS withheld (another payment, per company). */
   irs: number;
+  /** Social Security split: withheld from the pay, and the employer's on top. */
+  employeeSs: number;
+  employerSs: number;
+  /** Gross with benefits, and what the month costs the employer (gross + benefits + employer SS). */
+  gross: number;
+  employerCost: number;
 }
 
 const payslipName = (c: EmploymentContract) => `${c.workerName} (${c.roleTitle})`;
@@ -735,6 +741,10 @@ export function projectedPayroll(
         taxes: b.totalTaxRemittance,
         socialSecurity: Number((b.employeeSs + b.employerSs).toFixed(2)),
         irs: b.employeeIrs,
+        employeeSs: b.employeeSs,
+        employerSs: b.employerSs,
+        gross: b.grossTotal,
+        employerCost: b.totalEmployerCost,
       });
     }
   }
@@ -1591,5 +1601,108 @@ export function computePersonalIrsSummary(params: {
     estimatedPayableOrRefund,
     bracketLabel: bracket.label,
     sourcesBreakdown,
+  };
+}
+
+
+/** One person's month in a payroll year: from the payslip when there is one, else from the contract. */
+export interface PayrollMonth {
+  employeeName: string;
+  entityId: string;
+  contractId: string;
+  month: string;
+  source: 'payslip' | 'projected';
+  gross: number;
+  /** IRS and Social Security withheld from the pay. */
+  withheld: number;
+  /** The employer's Social Security (and other contributions) on top. */
+  employerSs: number;
+  /** What the person receives (to the bank, the meal card and vouchers included). */
+  net: number;
+  /** Gross + the employer's charges. */
+  employerCost: number;
+}
+
+export interface PayrollTotals {
+  gross: number;
+  withheld: number;
+  employerSs: number;
+  net: number;
+  employerCost: number;
+  /** Months from payslips and months worked out from the contracts. */
+  payslipMonths: number;
+  projectedMonths: number;
+}
+
+export interface PayrollYear {
+  year: number;
+  people: (PayrollTotals & { employeeName: string; entityId: string; contractId: string })[];
+  total: PayrollTotals;
+  months: PayrollMonth[];
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const sumUp = (rows: readonly PayrollMonth[]): PayrollTotals => ({
+  gross: r2(rows.reduce((n, x) => n + x.gross, 0)),
+  withheld: r2(rows.reduce((n, x) => n + x.withheld, 0)),
+  employerSs: r2(rows.reduce((n, x) => n + x.employerSs, 0)),
+  net: r2(rows.reduce((n, x) => n + x.net, 0)),
+  employerCost: r2(rows.reduce((n, x) => n + x.employerCost, 0)),
+  payslipMonths: rows.filter((x) => x.source === 'payslip').length,
+  projectedMonths: rows.filter((x) => x.source === 'projected').length,
+});
+
+/**
+ * A year of payroll as FinHub counts it (what Atlas quotes, so it never does the sums itself):
+ * every payslip paid that year, and for each active contract the months with no payslip, worked
+ * out from the terms in force each month (the 14 payments included). Optionally one company's.
+ */
+export function payrollYear(
+  contracts: readonly EmploymentContract[],
+  payslips: readonly PayslipRecord[],
+  year: number,
+  entityId?: string,
+): PayrollYear {
+  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const inYear = payslips.filter((p) => p.payDate?.startsWith(`${year}-`));
+  const rows: PayrollMonth[] = [
+    ...inYear.map((p): PayrollMonth => {
+      const c = contracts.find((x) => x.id === p.contractId || (x.entityId === p.entityId && payslipName(x) === p.employeeName));
+      const employer = (p.employerTaxes || 0) + (p.employerContributions || 0);
+      return {
+        employeeName: c ? payslipName(c) : p.employeeName,
+        entityId: p.entityId,
+        contractId: c?.id ?? p.contractId ?? '',
+        month: p.payDate.slice(0, 7),
+        source: 'payslip',
+        gross: r2(p.grossPay || 0),
+        withheld: r2(p.employeeWithholdings || 0),
+        employerSs: r2(employer),
+        net: r2(p.netPay || 0),
+        employerCost: r2((p.grossPay || 0) + employer),
+      };
+    }),
+    ...projectedPayroll(contracts, payslips, months).map((p): PayrollMonth => ({
+      employeeName: p.employeeName,
+      entityId: p.entityId,
+      contractId: p.contractId,
+      month: p.monthKey,
+      source: 'projected',
+      gross: p.gross,
+      withheld: r2(p.irs + p.employeeSs),
+      employerSs: p.employerSs,
+      net: r2(p.gross - p.irs - p.employeeSs),
+      employerCost: p.employerCost,
+    })),
+  ]
+    .filter((x) => !entityId || x.entityId === entityId)
+    .sort((a, b) => a.month.localeCompare(b.month) || a.employeeName.localeCompare(b.employeeName));
+  const people = new Map<string, PayrollMonth[]>();
+  for (const x of rows) people.set(`${x.entityId}|${x.employeeName}`, [...(people.get(`${x.entityId}|${x.employeeName}`) ?? []), x]);
+  return {
+    year,
+    people: [...people.values()].map((list) => ({ employeeName: list[0].employeeName, entityId: list[0].entityId, contractId: list[0].contractId, ...sumUp(list) })),
+    total: sumUp(rows),
+    months: rows,
   };
 }

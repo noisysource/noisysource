@@ -36,3 +36,39 @@ assert.equal(at('loan:l1:2026-10').date, '2026-10-01');
 // Only plans go to his Google Calendar.
 assert.deepEqual(items.filter((i) => i.plan).map((i) => i.kind), ['trip']);
 console.log('ok  financial calendar: days off as spans, trips and per diem, client payments, payslips, taxes, subscriptions, loans');
+
+// Month cards and the breakdown of summed lines (2026-11-29).
+{
+  const { financialCalendar: fc, calendarMonths } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+  const person = (id, name, gross) => ({
+    id, userId: 'b', entityId: 'ns', fundingAccountId: 'a1', workerName: name, roleTitle: 'Staff', isOwnerIncome: false, personalEntityId: '',
+    paySchedule: '14_months', baseGrossMonthly: gross, irsRate: 10, employeeSsRate: 11, employerSsRate: 23.75, mealAllowanceDaily: 10, mealPaymentMethod: 'card',
+    childVoucherMonthly: 0, childVoucherSubjectToIrs: false, childVoucherSubjectToSs: false, otherBenefitName: '', otherBenefitMonthly: 0,
+    otherBenefitSubjectToIrs: false, otherBenefitSubjectToSs: false, active: true,
+  });
+  const items = fc({ from: '2026-03-01', to: '2026-04-30', today: '2026-03-01', employmentContracts: [person('a', 'Ana', 2000), person('b', 'Bruno', 1000)] });
+  const ss = items.find((i) => i.key === 'projss:ns:2026-03');
+  assert.equal(ss.parts.length, 4); // each person: withheld and employer
+  assert.deepEqual(ss.parts.slice(0, 2).map((p) => p.label), ['Ana (Staff) · withheld', 'Ana (Staff) · employer']);
+  assert.equal(Math.round(ss.parts.reduce((n, p) => n + p.amount, 0) * 100) / 100, ss.amount);
+  assert.ok(ss.parts.every((p) => p.amount < 0));
+  const irs = items.find((i) => i.key === 'projirs:ns:2026-03');
+  assert.deepEqual(irs.parts.map((p) => p.label), ['Ana (Staff)', 'Bruno (Staff)']);
+
+  const stored = fc({ from: '2026-04-01', to: '2026-04-30', today: '2026-04-01', payslips: [{ id: 'p', entityId: 'ns', employeeName: 'Ana', payDate: '2026-03-31', taxDueDate: '2026-04-20', netPay: 1500, employeeWithholdings: 420, employerTaxes: 475 }] });
+  assert.deepEqual(stored.find((i) => i.key === 'tax:p').parts.map((p) => p.amount), [-420, -475]);
+
+  const months = calendarMonths([
+    { key: 'x', kind: 'payment_in', date: '2026-03-10', title: 'Client', amount: 1000, plan: false },
+    { key: 'y', kind: 'tax', date: '2026-03-20', title: 'IRS', amount: -100, projected: true, plan: false },
+    { key: 'z', kind: 'tax', date: '2026-03-20', title: 'SS', amount: -50, plan: false },
+    { key: 'd', kind: 'day_off', date: '2026-03-21', title: 'Off', plan: true },
+    { key: 'w', kind: 'payslip', date: '2026-04-30', title: 'Salary', amount: -700, plan: false },
+  ], (day) => (day === '2026-03-31' ? 850 : 150));
+  assert.deepEqual(months.map((m) => m.month), ['2026-03', '2026-04']);
+  assert.deepEqual([months[0].inflow, months[0].outflow, months[0].net, months[0].closing, months[0].projected], [1000, 150, 850, 850, 1]);
+  assert.deepEqual(months[0].byKind, [{ kind: 'payment_in', amount: 1000 }, { kind: 'tax', amount: -150 }]);
+  assert.equal(months[0].items.length, 4);
+  assert.equal(months[1].closing, 150);
+  console.log('ok  calendar: month cards (in, out, by kind, closing balance) and the breakdown of summed tax and meal lines');
+}
