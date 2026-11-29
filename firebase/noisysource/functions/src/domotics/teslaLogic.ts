@@ -39,6 +39,13 @@ export const DAILY_CALL_CAP = 100;
 export const DATA_MIN_INTERVAL_MS = 5 * 60_000;
 /** The vehicle list (with each car's online/asleep state) is re-read at most this often. */
 export const LIST_MIN_INTERVAL_MS = 2 * 60_000;
+/** On "Atualizar" it's re-read sooner: a car just woken in the Tesla app shows awake. One call each time. */
+export const LIST_REFRESH_MIN_MS = 20_000;
+
+/** Whether to ask Tesla for the vehicle list now (its cache is `age` ms old). */
+export function listDue(age: number, refresh: boolean): boolean {
+  return age >= LIST_MIN_INTERVAL_MS || (refresh && age >= LIST_REFRESH_MIN_MS);
+}
 /** A login attempt (state) is valid this long. */
 export const OAUTH_STATE_TTL_MS = 10 * 60_000;
 

@@ -4,7 +4,7 @@ import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import { requireOwner } from "../auth";
 import {
-  API_BASE, CLIENT_ID, DAILY_CALL_CAP, LIST_MIN_INTERVAL_MS, OAUTH_STATE_TTL_MS, PARTNER_DOMAIN, REDIRECT_URIS,
+  API_BASE, CLIENT_ID, DAILY_CALL_CAP, OAUTH_STATE_TTL_MS, listDue, PARTNER_DOMAIN, REDIRECT_URIS,
   SCOPES, TOKEN_URL, VEHICLE_DATA_ENDPOINTS, buildAuthUrl, firestoreSafe, lisbonDay, shouldReadCar, summarize, type CarSummary,
 } from "./teslaLogic";
 import {
@@ -213,7 +213,8 @@ export const teslaVehicles = onCall<{ refresh?: boolean }>(async request => {
   let listed = (listSnap.data()?.vehicles ?? []) as Array<Record<string, any>>;
   const listAge = now - ((listSnap.data()?.fetchedAt as number | undefined) ?? 0);
   let token: string | undefined;
-  if (listAge >= LIST_MIN_INTERVAL_MS) {
+  // "Atualizar" (refresh) re-reads it sooner, so a car woken elsewhere shows awake (27/11: it stayed "a dormir").
+  if (listDue(listAge, request.data?.refresh === true)) {
     token = await accessToken();
     const r = await api("/api/1/vehicles", token);
     listed = (r.response ?? []).map((v: any) => ({ id_s: v.id_s, vin: v.vin, display_name: v.display_name, state: v.state }));
@@ -385,7 +386,18 @@ export const teslaCommand = onCall<{ vin?: string; action?: string; value?: unkn
     const reason = (json as { error?: string } | undefined)?.error ?? text.slice(0, 200);
     throw new HttpsError("failed-precondition", reasonText(`${reason}`));
   }
-  if (cmd.wake) return { ok: true, message: "A acordar: o carro responde em 10 a 60 segundos. Depois carregue em Atualizar." };
+  if (cmd.wake) {
+    // Tesla answers with the car's state: keep it in the cached list, so the screen stops showing it asleep.
+    const state = (json as { response?: { state?: unknown } } | undefined)?.response?.state;
+    if (typeof state === "string") {
+      const listRef = db().doc(LIST_DOC);
+      const list = ((await listRef.get()).data()?.vehicles ?? []) as Array<Record<string, unknown>>;
+      await listRef.set({ vehicles: list.map(v => (v.vin === vin ? { ...v, state } : v)) }, { merge: true });
+    }
+    return state === "online"
+      ? { ok: true, state, message: "Acordado." }
+      : { ok: true, ...(typeof state === "string" ? { state } : {}), message: "A acordar: o carro responde em 10 a 60 segundos. Depois carregue em Atualizar." };
+  }
 
   const outcome = commandOutcome(json);
   if (!outcome.ok) throw new HttpsError("failed-precondition", outcome.message);

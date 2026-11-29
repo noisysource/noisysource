@@ -88,7 +88,7 @@ export default function CarrosScreen({ canUse, notify }: Props) {
     setBusy(true);
     setChargingBusy(true);
     try {
-      const r = (await teslaVehiclesFn({})).data;
+      const r = (await teslaVehiclesFn({ refresh: manual })).data;
       setConnected(r.connected);
       setCars(r.cars);
       if (r.callCap) setUsage({ calls: r.callsToday ?? 0, cap: r.callCap });

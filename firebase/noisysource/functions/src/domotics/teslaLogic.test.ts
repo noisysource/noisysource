@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAuthUrl, firestoreSafe, lisbonDay, shouldReadCar, summarize, DATA_MIN_INTERVAL_MS, REDIRECT_URIS } from "./teslaLogic";
+import { buildAuthUrl, firestoreSafe, listDue, lisbonDay, shouldReadCar, summarize, DATA_MIN_INTERVAL_MS, REDIRECT_URIS } from "./teslaLogic";
 
 describe("buildAuthUrl", () => {
   it("asks for offline access and the car scopes, with our redirect and state", () => {
@@ -76,5 +76,14 @@ describe("firestoreSafe", () => {
   it("keeps null, zero, false and empty strings, and works inside arrays and nested maps", () => {
     expect(firestoreSafe({ a: null, b: 0, c: false, d: "", e: undefined, f: { g: undefined, h: 1 }, i: [1, undefined, { j: undefined }] }))
       .toEqual({ a: null, b: 0, c: false, d: "", f: { h: 1 }, i: [1, {}] });
+  });
+});
+
+describe("listDue", () => {
+  it("re-reads the car list every 2 min, or after 20 s on Atualizar", () => {
+    expect(listDue(30_000, false)).toBe(false);
+    expect(listDue(30_000, true)).toBe(true);
+    expect(listDue(10_000, true)).toBe(false);
+    expect(listDue(120_000, false)).toBe(true);
   });
 });

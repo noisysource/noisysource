@@ -103,5 +103,5 @@ export type TeslaAction =
   | 'port_open' | 'port_close' | 'flash' | 'honk' | 'wake';
 export const teslaCommandFn = httpsCallable<
   { vin: string; action: TeslaAction; value?: number },
-  { ok: boolean; message?: string }
+  { ok: boolean; message?: string; state?: string }
 >(fns, 'teslaCommand');
