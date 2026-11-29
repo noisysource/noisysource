@@ -1,0 +1,30 @@
+{
+  "name": "finhub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode nsdev",
+    "build": "vite build --mode nsdev",
+    "build:nsdev": "vite build --mode nsdev",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "preview": "vite preview",
+    "test": "esbuild src/utils/contractVersions.ts src/utils/financeMath.ts src/utils/entityMatch.ts src/utils/committed.ts src/utils/clientContracts.ts src/utils/financialCalendar.ts --bundle --platform=node --format=cjs --out-extension:.js=.cjs --entry-names=[name] --outdir=node_modules/.tmp/test --log-level=warning && node test/contractVersions.test.cjs && node test/atlasImports.test.cjs && node test/committed.test.cjs && node test/clientContracts.test.cjs && node test/financialCalendar.test.cjs && node test/pasteHandovers.test.cjs && node test/daysWorked.test.cjs && node test/calendarPlans.test.cjs"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.0"
+  }
+}

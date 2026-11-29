@@ -60,7 +60,9 @@ on:
           The unit's hosted apps, as a JSON list of
           {"part": the app's part name in deploy-parts.mjs,
            "dir": the app folder, "build": the build command for this
-           environment, "target": its hosting target in firebase.json}.
+           environment, "target": its hosting target in firebase.json,
+           optional "firebase": false for an app with no Firebase SDK in its
+           bundle, so no projectId to check (the public website)}.
         required: false
         type: string
         default: '[]'
@@ -176,7 +178,9 @@ jobs:
 
       # A bundle built in the wrong mode deploys fine and then breaks login.
       # Each Vite bundle contains its Firebase config once as
-      # projectId:"<id>"; refuse to go on unless it's this project.
+      # projectId:"<id>" (Vite 8's minifier writes projectId:`<id>`, FinHub);
+      # refuse to go on unless it's this project. An app marked
+      # "firebase": false has no Firebase config to check.
       - name: Build the apps and check they target ${{ inputs.environment }}
         if: steps.apps.outputs.hosting != '[]'
         env:
@@ -185,16 +189,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dists"
-          while IFS=$'\t' read -r part dir build; do
+          while IFS=$'\t' read -r part dir build firebase; do
             echo "::group::Build $part"
             bash -euo pipefail -c "$build"
             echo "::endgroup::"
-            if ! grep -rqF "projectId:\"$PROJECT\"" "$dir/dist/assets"; then
+            if [ "$firebase" = "false" ]; then
+              test -f "$dir/dist/index.html"
+              echo "$part: no Firebase SDK in the bundle, projectId check skipped"
+            elif ! grep -rqE "projectId:[\"\`]$PROJECT[\"\`]" "$dir/dist/assets"; then
               echo "::error::$dir was built for another Firebase project (expected $PROJECT). Check its build command and its .env.<mode> file."
               exit 1
             fi
             tar -czf "$RUNNER_TEMP/dists/$part.tgz" -C "$dir" dist
-          done < <(jq -r '.[] | [.part, .dir, .build] | @tsv' <<<"$HOSTING")
+          done < <(jq -r '.[] | [.part, .dir, .build, (if .firebase == false then "false" else "true" end)] | @tsv' <<<"$HOSTING")
 
       # A compile error stops the run here, before terraform or rules deploy.
       - name: Build the functions
@@ -238,6 +245,9 @@ jobs:
 
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
+        with:
+          # Plain output, so `terraform show -json` is JSON and nothing else.
+          terraform_wrapper: false
 
       - name: Terraform init
         working-directory: ${{ inputs.tf_dir }}
@@ -246,9 +256,37 @@ jobs:
       # The deploy service account can't change IAM (on purpose). A change to
       # the root's iam.tf fails here until Renato has applied it by hand; see
       # the README in the Terraform root.
+      # A pull request applies only what it creates or changes; what its plan
+      # would delete or replace is left for staging (pr-safe.mjs says why).
+      - name: Terraform plan
+        working-directory: ${{ inputs.tf_dir }}
+        run: terraform plan -var-file="${{ inputs.tf_var_file }}" -input=false -out=tfplan
+
       - name: Terraform apply
         working-directory: ${{ inputs.tf_dir }}
-        run: terraform apply -var-file="${{ inputs.tf_var_file }}" -auto-approve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            terraform apply -input=false -auto-approve tfplan
+            exit 0
+          fi
+          terraform show -json tfplan > plan.json
+          node "$GITHUB_WORKSPACE/.github/scripts/pr-safe.mjs" terraform plan.json > safe.json
+          kept=$(jq -r '.kept | join(", ")' safe.json)
+          if [ -n "$kept" ]; then
+            echo "::warning title=Terraform: kept for staging::This PR's plan would delete or replace $kept on a shared dev project. A PR never removes things; merge into staging to do that."
+          fi
+          if [ "$(jq '.targets | length' safe.json)" = "0" ]; then
+            echo "Nothing for a PR to apply."
+            exit 0
+          fi
+          if [ -z "$kept" ]; then
+            terraform apply -input=false -auto-approve tfplan
+            exit 0
+          fi
+          mapfile -t targets < <(jq -r '.targets[] | "-target=" + .' safe.json)
+          terraform apply -var-file="${{ inputs.tf_var_file }}" -input=false -auto-approve "${targets[@]}"
 
   rules:
     name: "Rules + indexes (${{ inputs.environment }})"
@@ -338,9 +376,22 @@ jobs:
       - name: Export access token
         run: echo "GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token)" >> "$GITHUB_ENV"
 
+      # A pull request deploys only the functions its own code exports, so it
+      # never tries to delete another open PR's functions on dev (pr-safe.mjs).
       - name: Deploy Cloud Functions
         working-directory: ${{ inputs.firebase_dir }}
-        run: firebase deploy --only functions --project=${{ inputs.environment }} --token "$GOOGLE_OAUTH_ACCESS_TOKEN"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          only=functions
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            pnpm --dir functions run build
+            codebase=$(jq -r '.functions.codebase // empty' firebase.json)
+            # Loading the code only to read its names: without the deploy's credentials,
+            # which firebase-admin can't read at start-up (it runs initializeApp on load).
+            only=$(env -u GOOGLE_APPLICATION_CREDENTIALS -u CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE -u GOOGLE_GHA_CREDS_PATH node "$GITHUB_WORKSPACE/.github/scripts/pr-safe.mjs" functions "$PWD/functions/lib/index.js" "$codebase")
+          fi
+          firebase deploy --only "$only" --project=${{ inputs.environment }} --token "$GOOGLE_OAUTH_ACCESS_TOKEN"
 
   # One job per app, each with its own concurrency group, so one app's deploy
   # never waits on or cancels another's.

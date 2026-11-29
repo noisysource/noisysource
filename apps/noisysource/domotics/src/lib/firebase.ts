@@ -55,3 +55,53 @@ export const warmByFn = httpsCallable<
   { time?: string; target?: number | null; clear?: boolean; source?: 'app' | 'chat' },
   { cleared: boolean; at?: string; target?: number | null; local?: string; day?: string }
 >(fns, 'domoticsWarmBy');
+
+/** Tesla (functions/src/domotics/tesla.ts). Owner only. */
+export interface TeslaCar {
+  vin: string; id: string; name: string; model?: string; state: string;
+  soc?: number; rangeKm?: number; chargeLimit?: number; chargingState?: string;
+  chargeAmps?: number; chargeAmpsMax?: number; chargerPowerKw?: number; energyAddedKwh?: number; minutesToFull?: number;
+  locked?: boolean; sentry?: boolean; insideC?: number; outsideC?: number; climateOn?: boolean;
+  odometerKm?: number; lat?: number; lon?: number; shiftState?: string | null; speedKmh?: number; software?: string;
+  readAt?: number;
+}
+export const teslaAuthStartFn = httpsCallable<{ redirectUri: string }, { url: string }>(fns, 'teslaAuthStart');
+export const teslaAuthFinishFn = httpsCallable<{ code: string; state: string }, { ok: boolean }>(fns, 'teslaAuthFinish');
+export const teslaRegisterPartnerFn = httpsCallable<void, { ok: boolean }>(fns, 'teslaRegisterPartner');
+export const teslaVehiclesFn = httpsCallable<
+  { refresh?: boolean },
+  { connected: boolean; cars: TeslaCar[]; callsToday?: number; callCap?: number }
+>(fns, 'teslaVehicles');
+
+/** Charging sessions, month totals, consumption and battery estimate (functions/src/domotics/teslaCharging.ts). */
+export interface TeslaChargingSession {
+  id: string; vin: string; site: string; start: number; end?: number;
+  kwh: number; cost: number; energyCost: number; otherFees: number; currency: string; invoiceIds: string[];
+}
+export interface TeslaChargingCar {
+  vin: string;
+  months: Array<{ month: string; sessions: number; kwh: number; cost: number; perKwh?: number }>;
+  consumption: { from: number; to: number; km: number; kwh: number; whPerKm: number; cost: number; per100Km: number } | null;
+  fullRangeKm: number | null;
+  fullRangeByMonth: Array<{ month: string; km: number }>;
+  capacityKwh: number | null;
+  readings: number;
+}
+export interface TeslaChargingResult {
+  connected: boolean;
+  sessions: TeslaChargingSession[];
+  cars: TeslaChargingCar[];
+  fetchedAt?: number | null;
+  error?: string | null;
+}
+export const teslaChargingFn = httpsCallable<{ refresh?: boolean }, TeslaChargingResult>(fns, 'teslaCharging');
+
+/** One command to one car (functions/src/domotics/teslaCommands.ts has the list and the limits). */
+export type TeslaAction =
+  | 'lock' | 'unlock' | 'climate_on' | 'climate_off' | 'set_temp'
+  | 'charge_start' | 'charge_stop' | 'charge_limit' | 'charging_amps'
+  | 'port_open' | 'port_close' | 'flash' | 'honk' | 'wake';
+export const teslaCommandFn = httpsCallable<
+  { vin: string; action: TeslaAction; value?: number },
+  { ok: boolean; message?: string }
+>(fns, 'teslaCommand');
