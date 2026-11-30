@@ -74,7 +74,8 @@ assert.deepEqual(projectedPayroll([versioned], [], ['2025-12', '2026-01']).map((
 assert.ok(financialCalendar({ from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', employmentContracts: [versioned], payslips: [] }).some((i) => i.title === 'Social Security for 2025-12 (1 person)'));
 
 // Connecting the dots: with the statements in, each item takes its bank movement's date and amount.
-const bankTx = (id, date, amount, entityId = 'ns', extra = {}) => ({ id, userId: 'b', entityId, accountId: 'a1', facilityId: '', payslipId: '', date, description: id, category: 'Payroll', type: 'payroll', amount, status: 'cleared', ...extra });
+// As the ledger keeps them (30/11): amounts positive, the direction in the type (income in, the rest out).
+const bankTx = (id, date, amount, entityId = 'ns', extra = {}) => ({ id, userId: 'b', entityId, accountId: 'a1', facilityId: '', payslipId: '', date, description: id, category: 'Payroll', type: amount > 0 ? 'income' : 'payroll', amount: Math.abs(amount), status: 'cleared', ...extra });
 const withBank = financialCalendar({
   from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', employmentContracts: [contract], payslips: [],
   transactions: [
@@ -138,7 +139,8 @@ console.log("ok  year calendar: pay projected from the contracts (December's tax
     { id: 'net', entityId: 'ns', name: 'Home internet', amount: 126.08, frequency: 'monthly', billingDay: 9, billingMonth: 1, active: true },
     { id: 'gone', entityId: 'ns', name: 'Old tool', amount: 20, frequency: 'monthly', billingDay: 15, billingMonth: 1, active: true },
   ];
-  const tx = (id, date, amount, description, accountId = 'acc') => ({ id, userId: 'b', entityId: '', accountId, facilityId: '', payslipId: '', date, description, category: '', type: amount > 0 ? 'income' : 'expense', amount, status: 'cleared' });
+  // As the ledger keeps them: positive, the direction in the type.
+  const tx = (id, date, amount, description, accountId = 'acc') => ({ id, userId: 'b', entityId: '', accountId, facilityId: '', payslipId: '', date, description, category: '', type: amount > 0 ? 'income' : 'expense', amount: Math.abs(amount), status: 'cleared' });
   const items = fc({
     from: '2026-01-01', to: '2026-02-28', today: '2026-11-29', subscriptions: subs,
     accounts: [{ id: 'acc', entityId: 'ns' }],

@@ -267,6 +267,9 @@ export const withActuals = (
   opts: { readonly from?: string; readonly to?: string; readonly accounts?: readonly { id: string; entityId: string }[] } = {},
 ): CalendarItem[] => {
   const accountEntity = new Map((opts.accounts ?? []).map((a) => [a.id, a.entityId]));
+  // The ledger keeps amounts positive and the way the money went in the type (the reconciliation's
+  // rule: income is money in, everything else money out). The calendar's are signed.
+  const signed = (t: LedgerTransaction) => (t.type === 'income' ? Math.abs(Number(t.amount)) : -Math.abs(Number(t.amount)));
   const entityOf = (t: LedgerTransaction) => t.entityId || accountEntity.get(t.accountId) || '';
   // How far each company's statements go (and all of them, for an item with no company).
   const covered = new Map<string, string>();
@@ -281,18 +284,19 @@ export const withActuals = (
     if (typeof i.amount !== 'number' || i.plan) return i;
     const want = i.amount;
     const near = txs
-      .filter((t) => !taken.has(t.id) && (!i.entityId || entityOf(t) === i.entityId) && Math.sign(t.amount) === Math.sign(want) && Math.abs(t.amount - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= 7)
-      .sort((a, b) => Math.abs(a.amount - want) - Math.abs(b.amount - want) || daysApart(a.date, i.date) - daysApart(b.date, i.date))[0];
+      .filter((t) => !taken.has(t.id) && (!i.entityId || entityOf(t) === i.entityId) && Math.sign(signed(t)) === Math.sign(want) && Math.abs(signed(t) - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= 7)
+      .sort((a, b) => Math.abs(signed(a) - want) - Math.abs(signed(b) - want) || daysApart(a.date, i.date) - daysApart(b.date, i.date))[0];
     if (near) {
       taken.add(near.id);
-      return { ...i, date: near.date, amount: near.amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount: near.amount, description: near.description, link: near.driveWebViewLink ?? '' } };
+      const amount = signed(near);
+      return { ...i, date: near.date, amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount, description: near.description, link: near.driveWebViewLink ?? '' } };
     }
     const until = i.entityId ? covered.get(i.entityId) : coveredAll;
     return until && i.date <= until ? { ...expected(i), missing: true } : expected(i);
   });
   const bank: CalendarItem[] = txs
     .filter((t) => !taken.has(t.id) && (!opts.from || t.date >= opts.from) && (!opts.to || t.date <= opts.to) && Number(t.amount) !== 0)
-    .map((t) => ({ key: `tx:${t.id}`, kind: 'bank' as const, date: t.date, title: t.description || t.category || 'Bank movement', amount: Number(t.amount), plan: false, entityId: entityOf(t) || undefined, actual: { transactionId: t.id, date: t.date, amount: Number(t.amount), description: t.description, link: t.driveWebViewLink ?? '' } }));
+    .map((t) => ({ key: `tx:${t.id}`, kind: 'bank' as const, date: t.date, title: t.description || t.category || 'Bank movement', amount: signed(t), plan: false, entityId: entityOf(t) || undefined, actual: { transactionId: t.id, date: t.date, amount: signed(t), description: t.description, link: t.driveWebViewLink ?? '' } }));
   return [...matched, ...bank];
 };
 
