@@ -1,5 +1,7 @@
 import * as admin from "firebase-admin";
 import { isStaff, onTenantCall, onTenantDocumentWritten, tenantPath } from "./tenant";
+import { assertFeature, tenantFeatures } from "./tenantFeatures";
+import { hasFeature } from "./features";
 import { onRequest, HttpsError } from "firebase-functions/v2/https";
 
 import { createInvoice, createOrUpdateClient, findOrCreateClientByNif, VendusDocument, VendusLineItem, VendusClient, PRODUCT_STUDY, PRODUCT_TRANSPORT, PRODUCT_ENROLLMENT_FEE, PRODUCT_INSURANCE, PAYMENT_METHOD_MULTIBANCO, PAYMENT_METHOD_TRANSFERENCIA } from "./vendus";
@@ -197,6 +199,12 @@ const DEV_PROJECTS_WITHOUT_VENDUS_SANDBOX = new Set(["kidclub-dev"]);
 // have issued the invoice, so it blocks retries until an admin uses
 // retryVendusInvoice, which clears it on purpose.
 export async function createVendusInvoiceForBilling(billingId: string): Promise<void> {
+  // A company without the invoicing feature issues its invoices elsewhere: a
+  // paid bill simply stays "paid", with no invoice and no invoice error.
+  if (!hasFeature(await tenantFeatures(), "invoicing")) {
+    console.log(`[Vendus] billing ${billingId}: this company has no automatic invoicing, skipping`);
+    return;
+  }
   console.log(`[Vendus] start billingId=${billingId}`);
 
   const billingRef = appCol("billing").doc(billingId);
@@ -897,6 +905,7 @@ async function assertEarlierMonthsPaid(billingId: string, billing: FirebaseFires
 export const initiateMbwayPayment = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
+    await assertFeature("online_payments");
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
 
@@ -980,6 +989,7 @@ export async function startMbwayPayment(
 export const initiateMultibancoPayment = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
+    await assertFeature("online_payments");
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     if (!CARD_AND_MULTIBANCO_ENABLED) throw new HttpsError("failed-precondition", MBWAY_ONLY_MESSAGE);
@@ -1024,6 +1034,7 @@ export const initiateMultibancoPayment = onTenantCall(
 export const initiateCardPayment = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
+    await assertFeature("online_payments");
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     if (!CARD_AND_MULTIBANCO_ENABLED) throw new HttpsError("failed-precondition", MBWAY_ONLY_MESSAGE);
@@ -1246,6 +1257,7 @@ export const createPartyDeposit = onTenantCall(
 export const retryVendusInvoice = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["VENDUS_API_KEY", "VENDUS_REGISTER_ID"] },
   async (request) => {
+    await assertFeature("invoicing");
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();

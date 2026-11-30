@@ -47,6 +47,35 @@ service cloud.firestore {
     match /tenants/{tenantId} {
       allow read: if true;
       allow write: if isOwner();
+      // A company's features (packages/shared/lib/features.ts): `allowed` is the
+      // platform's to give, `enabled` is the company's own staff's to switch,
+      // within `allowed`. They change nothing else of this document.
+      allow update: if isTenantAdmin(tenantId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled', 'updatedAt'])
+        && request.resource.data.enabled is list
+        && request.resource.data.enabled.hasOnly(
+             resource.data.get('allowed', tenantId == 'arcoiris' ? allFeatures() : []));
+    }
+
+    // Every feature there is (FEATURE_IDS in packages/shared/lib/features.ts).
+    function allFeatures() {
+      return ['transport', 'study_room', 'parties', 'camps', 'events',
+              'online_payments', 'invoicing', 'email', 'discounts', 'financial_summary', 'staff'];
+    }
+    // One of a company's two feature lists. Arco-Íris predates features: with
+    // no document, or a document that doesn't say, it has every one. Any other
+    // company has only what its document says.
+    function tenantFeatureList(tenantId, field) {
+      return tenantId == 'arcoiris'
+        ? (exists(/databases/$(database)/documents/tenants/arcoiris)
+            ? get(/databases/$(database)/documents/tenants/arcoiris).data.get(field, allFeatures())
+            : allFeatures())
+        : get(/databases/$(database)/documents/tenants/$(tenantId)).data.get(field, []);
+    }
+    // A feature is on when the platform allows it and the company switched it on.
+    function tenantFeatureOn(tenantId, feature) {
+      return feature in tenantFeatureList(tenantId, 'allowed')
+        && feature in tenantFeatureList(tenantId, 'enabled');
     }
 
     function isTenant(tenantId) {
@@ -107,7 +136,9 @@ service cloud.firestore {
       match /studyroom/{entryId} {
         allow read, write: if isTenant(tenantId) && (isTenantAdmin(tenantId));
         allow read: if isTenant(tenantId) && (isAuthenticated() && resource.data.userId == request.auth.uid);
-        allow create: if isTenant(tenantId) && (isAuthenticated() && request.resource.data.userId == request.auth.uid);
+        // A family signs up only for a service the company has on (staff, above, are not held to it).
+        allow create: if isTenant(tenantId) && (isAuthenticated() && request.resource.data.userId == request.auth.uid)
+          && tenantFeatureOn(tenantId, 'study_room');
         allow update: if isTenant(tenantId) && (isAuthenticated() && resource.data.userId == request.auth.uid);
         // Email-based access: admin-created subscriptions with a contactEmail but no familyId yet.
         // studyroom docs still use both `email` and `contactEmail` inconsistently, so check both.
@@ -125,7 +156,9 @@ service cloud.firestore {
         allow read, write: if isTenant(tenantId) && (isTenantAdmin(tenantId));
         // Owner access by userId
         allow read: if isTenant(tenantId) && (isAuthenticated() && resource.data.userId == request.auth.uid);
-        allow create: if isTenant(tenantId) && (isAuthenticated() && request.resource.data.userId == request.auth.uid);
+        // A family signs up only for a service the company has on (staff, above, are not held to it).
+        allow create: if isTenant(tenantId) && (isAuthenticated() && request.resource.data.userId == request.auth.uid)
+          && tenantFeatureOn(tenantId, 'transport');
         allow update: if isTenant(tenantId) && (isAuthenticated() && resource.data.userId == request.auth.uid);
         // Email-based access: admin-created subscriptions with a contactEmail but no familyId yet.
         // Parent can read and fully claim (link family + child) on first login. No current
@@ -144,7 +177,9 @@ service cloud.firestore {
       match /bookings/{bookingId} {
         allow read, write: if isTenant(tenantId) && (isTenantAdmin(tenantId));
         allow read: if isTenant(tenantId) && (isAuthenticated() && resource.data.userId == request.auth.uid);
-        allow create: if isTenant(tenantId) && (isAuthenticated() && request.resource.data.userId == request.auth.uid);
+        // A family signs up only for a service the company has on (staff, above, are not held to it).
+        allow create: if isTenant(tenantId) && (isAuthenticated() && request.resource.data.userId == request.auth.uid)
+          && tenantFeatureOn(tenantId, 'parties');
       }
 
       // Secret link tokens of party bookings (functions/src/kidclub/partyLinks.ts).

@@ -71,7 +71,7 @@ const child = (uid) => ({ name: 'Criança', userId: uid, familyId: 'f1' });
   await seed('users/other', { roles: {} });
   await seed('users/girassol-parent', { roles: {}, tenants: { girassol: 'parent' } });
   // The companies: Arco-Íris needs no document; girassol has one; "ghost" has none.
-  await seed('tenants/girassol', { name: 'Girassol Kids', active: true });
+  await seed('tenants/girassol', { name: 'Girassol Kids', active: true, allowed: ['transport', 'study_room'], enabled: ['transport'] });
   for (const t of ['arcoiris', 'girassol']) {
     await seed(`_apps/${t}/families/f-parent`, family('parent'));
     await seed(`_apps/${t}/families/f-other`, family('other'));
@@ -159,6 +159,43 @@ const child = (uid) => ({ name: 'Criança', userId: uid, familyId: 'f1' });
   await expect('allowed', 'the owner makes someone a company admin', () => updateDoc(doc(owner.db, 'users', 'other'), { tenants: { girassol: 'admin' } }));
   await expect('allowed', 'who then lists Girassol families', () => getDocs(other.col('girassol', 'families')));
   await expect('denied', 'and still not Arco-Íris families', () => getDocs(other.col('arcoiris', 'families')));
+
+  // ── Features: what a company has on (tenants/{id}.allowed and .enabled) ──
+  const sub = (uid) => ({ userId: uid, childId: 'c1', status: 'pending' });
+  // Girassol: transport and study room allowed, only transport switched on.
+  await expect('allowed', 'parent signs up for transport in Girassol (on)', () => setDoc(parent.ref('girassol', 'transportationSubscriptions', 't1'), sub('parent')));
+  await expect('denied', 'parent signs up for the study room in Girassol (allowed, switched off)', () => setDoc(parent.ref('girassol', 'studyroom', 's1'), sub('parent')));
+  await expect('denied', 'parent books a party in Girassol (not allowed)', () => setDoc(parent.ref('girassol', 'bookings', 'b1'), sub('parent')));
+  await expect('allowed', 'Girassol staff still create a study room entry by hand', () => setDoc(girassolAdmin.ref('girassol', 'studyroom', 's-admin'), sub('someone')));
+  // Arco-Íris, with no document: everything.
+  await expect('allowed', 'parent signs up for the study room in Arco-Íris', () => setDoc(parent.ref('arcoiris', 'studyroom', 's1'), sub('parent')));
+  await expect('allowed', 'parent signs up for transport in Arco-Íris', () => setDoc(parent.ref('arcoiris', 'transportationSubscriptions', 't1'), sub('parent')));
+  await expect('allowed', 'parent books a party in Arco-Íris', () => setDoc(parent.ref('arcoiris', 'bookings', 'b1'), sub('parent')));
+  // rota-junior was created above with neither list: nothing.
+  await expect('denied', 'parent signs up for transport in a company with no features', () => setDoc(parent.ref('rota-junior', 'transportationSubscriptions', 't1'), sub('parent')));
+
+  // Who changes them
+  const girassolDoc = (c) => doc(c.db, 'tenants/girassol');
+  await expect('allowed', 'Girassol staff switch the study room on (it is allowed)', () => updateDoc(girassolDoc(girassolAdmin), { enabled: ['transport', 'study_room'] }));
+  await expect('allowed', 'parent now signs up for the study room in Girassol', () => setDoc(parent.ref('girassol', 'studyroom', 's1'), sub('parent')));
+  await expect('denied', 'Girassol staff switch on a feature the platform did not give', () => updateDoc(girassolDoc(girassolAdmin), { enabled: ['transport', 'study_room', 'parties'] }));
+  await expect('denied', 'Girassol staff give themselves a feature', () => updateDoc(girassolDoc(girassolAdmin), { allowed: ['transport', 'study_room', 'parties', 'online_payments'] }));
+  await expect('denied', 'Girassol staff rename the company through the same door', () => updateDoc(girassolDoc(girassolAdmin), { enabled: ['transport'], name: 'Other' }));
+  await expect('denied', 'Girassol staff switch the company off', () => updateDoc(girassolDoc(girassolAdmin), { active: false }));
+  await expect('denied', "Arco-Íris staff switch Girassol's features", () => updateDoc(girassolDoc(arcoAdmin), { enabled: [] }));
+  await expect('denied', "parent switches Girassol's features", () => updateDoc(girassolDoc(parent), { enabled: ['transport', 'study_room'] }));
+  await expect('allowed', 'the owner takes transport away from Girassol', () => updateDoc(girassolDoc(owner), { allowed: ['study_room'], enabled: ['study_room'] }));
+  await expect('denied', 'parent signs up for transport in Girassol after that', () => setDoc(parent.ref('girassol', 'transportationSubscriptions', 't2'), sub('parent')));
+
+  // Arco-Íris can be given a document that switches something off.
+  await expect('denied', 'Arco-Íris staff create the Arco-Íris document', () => setDoc(doc(arcoAdmin.db, 'tenants/arcoiris'), { enabled: [] }));
+  await expect('allowed', 'the owner creates it, with camps off', () => setDoc(doc(owner.db, 'tenants/arcoiris'), { enabled: ['transport', 'study_room', 'parties'] }));
+  await expect('allowed', 'parent still signs up for transport in Arco-Íris', () => setDoc(parent.ref('arcoiris', 'transportationSubscriptions', 't2'), sub('parent')));
+  await expect('allowed', 'Arco-Íris staff switch parties off (allowed is everything by default)', () => updateDoc(doc(arcoAdmin.db, 'tenants/arcoiris'), { enabled: ['transport', 'study_room'] }));
+  await expect('denied', 'parent books a party in Arco-Íris after that', () => setDoc(parent.ref('arcoiris', 'bookings', 'b2'), sub('parent')));
+  await expect('allowed', 'Arco-Íris staff switch parties back on', () => updateDoc(doc(arcoAdmin.db, 'tenants/arcoiris'), { enabled: ['transport', 'study_room', 'parties', 'camps'] }));
+  await expect('allowed', 'parent books a party in Arco-Íris again', () => setDoc(parent.ref('arcoiris', 'bookings', 'b2'), sub('parent')));
+  await expect('denied', "Girassol staff switch Arco-Íris's features", () => updateDoc(doc(girassolAdmin.db, 'tenants/arcoiris'), { enabled: [] }));
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll company (tenant) rules checks passed.');
   await Promise.all(dbs.map((d) => terminate(d)));

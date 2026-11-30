@@ -18,6 +18,7 @@
 // and no email to a guest before they've paid (or for a free event).
 import * as admin from "firebase-admin";
 import { isStaff, onTenantCall, onTenantDocumentUpdated, onTenantSchedule, tenantPath } from "./tenant";
+import { assertFeature } from "./tenantFeatures";
 import { Timestamp, FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 
@@ -158,6 +159,7 @@ export const deleteAdhocEvent = onTenantCall({ region: REGION, invoker: "public"
  * until it's paid or cancelled, also on a closed or unpublished event.
  */
 export const registerForAdhocEvent = onTenantCall({ region: REGION, invoker: "public" }, async (request) => {
+    await assertFeature("events");
   const uid = request.auth?.uid;
   const data = request.data ?? {};
   const isAdmin = await isKidclubAdmin(uid);
@@ -373,6 +375,7 @@ export const getAdhocRegistration = onTenantCall({ region: REGION, invoker: "pub
 
 /** Starts an MB WAY payment for a held registration's bill, by its link token. */
 export const payAdhocRegistration = onTenantCall({ region: REGION, invoker: "public", secrets: EASYPAY_SECRETS }, async (request) => {
+    await assertFeature("online_payments");
   const { registrationId, token, phone } = request.data ?? {};
   const { ref, reg } = await registrationByToken(registrationId, token);
   const mbwayPhone = normalizePhone(phone);

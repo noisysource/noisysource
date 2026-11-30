@@ -1,5 +1,7 @@
 import * as admin from "firebase-admin";
 import { onTenantDocumentWritten, tenantPath } from "./tenant";
+import { tenantFeatures } from "./tenantFeatures";
+import { hasFeature } from "./features";
 
 import { createOrUpdateClient } from "./vendus";
 import { familyInvoiceNif, vendusClientFieldsChanged, vendusSkipWriteback, vendusSyncWriteback } from "./vendusClientLogic";
@@ -28,6 +30,8 @@ export const syncVendusClient = onTenantDocumentWritten(
   async (event) => {
     const after = event.data?.after;
     if (!after?.exists) return; // deletion — nothing to do
+    // Only a company with automatic invoicing has clients in Vendus.
+    if (!hasFeature(await tenantFeatures(), "invoicing")) return;
 
     const data = after.data()!;
     const { familyId } = event.params;

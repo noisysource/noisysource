@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
 import { isStaff, onTenantCall, onTenantDocumentUpdated, onTenantSchedule, tenantPath } from "./tenant";
+import { assertFeature } from "./tenantFeatures";
 import { HttpsError } from "firebase-functions/v2/https";
 
 import { appCol } from "./db";
@@ -223,6 +224,7 @@ async function syncWaitlistOffers(campId: string): Promise<void> {
 export const createCampSubscription = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
+    await assertFeature("camps");
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
 
