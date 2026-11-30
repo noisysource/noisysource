@@ -21,6 +21,7 @@ const KIND: Record<CalendarKind, { label: string; dot: string }> = {
   tax: { label: 'Taxes', dot: 'bg-rose-400' },
   subscription: { label: 'Subscriptions', dot: 'bg-slate-400' },
   loan: { label: 'Loans', dot: 'bg-orange-400' },
+  bank: { label: 'Other bank movements', dot: 'bg-cyan-400' },
 };
 const card = 'bg-[#0F172A] border border-slate-800 rounded-xl';
 const input = 'w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-blue-500';
@@ -60,10 +61,11 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
         payslips,
         employmentContracts,
         transactions,
+        accounts,
         subscriptions: recurringExpenses,
         loans: creditFacilities,
       }),
-    [from, to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, recurringExpenses, creditFacilities],
+    [from, to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, accounts, recurringExpenses, creditFacilities],
   );
   const mine = (id?: string) => entityId === 'all' || id === entityId;
   // The accounts' balance is what they held on their last reconciliation (the opening balance,
@@ -73,7 +75,7 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   // What happened between the reconciliation and the window's start counts too, even if not shown.
   const all = withBalance(
     (reconciled && reconciled < from
-      ? financialCalendar({ from: addDays(reconciled, 1), to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, subscriptions: recurringExpenses, loans: creditFacilities })
+      ? financialCalendar({ from: addDays(reconciled, 1), to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, accounts, subscriptions: recurringExpenses, loans: creditFacilities })
       : items
     ).filter((i) => typeof i.amount !== 'number' || mine(i.entityId)),
     startBalance,
@@ -242,7 +244,8 @@ const MonthCard: React.FC<{
           <h3 className={`text-sm font-semibold ${past ? 'text-slate-300' : 'text-slate-50'}`}>{monthLabel(m.month)}</h3>
           <button onClick={onNext} disabled={!onNext} title="Next month" className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
           {current && <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-blue-950/70 text-blue-300">this month</span>}
-          {m.projected > 0 && <span title="Worked out from the contracts: no document or bank movement yet" className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">{m.projected} projected</span>}
+          {m.projected > 0 && <span title="Expected from contracts, subscriptions and loans: not on the bank yet" className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">{m.projected} projected</span>}
+          {m.missing > 0 && <span title="Expected, but the month's bank statements don't show them: left out of the totals and the balance" className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-300">{m.missing} not on the bank</span>}
           <span className="ml-auto grid grid-cols-[auto_auto_auto] gap-x-4 text-xs font-mono tabular-nums text-right">
             <span className="text-emerald-400">+{money(m.inflow)}</span>
             <span className="text-slate-300">−{money(m.outflow)}</span>
@@ -310,11 +313,13 @@ const ItemRow: React.FC<{ i: CalendarItem; money: (n: number) => string; open: b
           ) : (
             <span title={`On the bank: ${i.actual.description}`} className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300">on the bank</span>
           )
+        ) : i.missing ? (
+          <span title="Expected, but the bank statements for this period don't show it: not counted in the balance" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-300">not on the bank</span>
         ) : i.projected ? (
-          <span title="Projected: no document yet" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected</span>
+          <span title="Expected: not on the bank yet" className="shrink-0 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">projected</span>
         ) : null}
         {typeof i.amount === 'number' && (
-          <span className={`w-24 shrink-0 text-right font-mono tabular-nums text-xs ${i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>
+          <span className={`w-24 shrink-0 text-right font-mono tabular-nums text-xs ${i.missing ? 'text-slate-500 line-through' : i.amount > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>{i.amount > 0 ? '+' : ''}{money(i.amount)}</span>
         )}
         {typeof i.balance === 'number' ? (
           <span className={`w-28 shrink-0 text-right font-mono tabular-nums text-xs ${i.balance < 0 ? 'text-rose-400' : 'text-slate-500'}`}>→ {money(i.balance)}</span>
