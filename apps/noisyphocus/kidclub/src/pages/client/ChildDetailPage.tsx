@@ -5,8 +5,11 @@ import { Child, StudyRoomEntry, TransportationSubscription, Booking, Family } fr
 import { format } from 'date-fns';
 import { calculateAge } from '../../lib/utils';
 import { familyService } from '../../services/familyService';
+import { useFeature } from '../../contexts/TenantContext';
 
 export default function ChildDetailPage() {
+  const hasTransport = useFeature('transport');
+  const hasStudyRoom = useFeature('study_room');
   const { childId } = useParams<{ childId: string }>();
   const user = useUser();
   const navigate = useNavigate();
@@ -325,18 +328,22 @@ export default function ChildDetailPage() {
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">Subscriptions</h2>
               <div className="flex flex-wrap justify-end gap-x-3 gap-y-1 ml-3">
-                <Link
-                  to={`/client/enroll/transport?childId=${childId}`}
-                  className="text-blue-600 hover:underline text-sm whitespace-nowrap"
-                >
-                  + Transporte
-                </Link>
-                <Link
-                  to={`/client/enroll/study?childId=${childId}`}
-                  className="text-blue-600 hover:underline text-sm whitespace-nowrap"
-                >
-                  + Sala de Estudo
-                </Link>
+                {hasTransport && (
+                  <Link
+                    to={`/client/enroll/transport?childId=${childId}`}
+                    className="text-blue-600 hover:underline text-sm whitespace-nowrap"
+                  >
+                    + Transporte
+                  </Link>
+                )}
+                {hasStudyRoom && (
+                  <Link
+                    to={`/client/enroll/study?childId=${childId}`}
+                    className="text-blue-600 hover:underline text-sm whitespace-nowrap"
+                  >
+                    + Sala de Estudo
+                  </Link>
+                )}
               </div>
             </div>
 

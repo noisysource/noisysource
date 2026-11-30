@@ -9,7 +9,7 @@ import { col } from '../../lib/db';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { normalizeEmail } from '../../lib/utils';
-import { useBrand } from '../../contexts/TenantContext';
+import { useBrand, useFeature } from '../../contexts/TenantContext';
 
 interface EmailLinkedSub {
   id: string;
@@ -56,6 +56,8 @@ const campStatusClass: Record<string, string> = {
 };
 
 export default function MySubscriptionsPage() {
+  const hasTransport = useFeature('transport');
+  const hasStudyRoom = useFeature('study_room');
   const brand = useBrand();
   const user = useUser();
   const [family, setFamily] = useState<Family | null>(null);
@@ -279,18 +281,22 @@ export default function MySubscriptionsPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap justify-end gap-2 ml-3">
-                    <Link
-                      to={`/client/enroll/transport?childId=${child.id}`}
-                      className="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 whitespace-nowrap"
-                    >
-                      + Transporte
-                    </Link>
-                    <Link
-                      to={`/client/enroll/study?childId=${child.id}`}
-                      className="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 whitespace-nowrap"
-                    >
-                      + Sala de Estudo
-                    </Link>
+                    {hasTransport && (
+                      <Link
+                        to={`/client/enroll/transport?childId=${child.id}`}
+                        className="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 whitespace-nowrap"
+                      >
+                        + Transporte
+                      </Link>
+                    )}
+                    {hasStudyRoom && (
+                      <Link
+                        to={`/client/enroll/study?childId=${child.id}`}
+                        className="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 whitespace-nowrap"
+                      >
+                        + Sala de Estudo
+                      </Link>
+                    )}
                   </div>
                 </div>
 

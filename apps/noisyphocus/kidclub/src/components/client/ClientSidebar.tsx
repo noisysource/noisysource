@@ -1,4 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
+import { hasFeature, type FeatureId } from '@shared/lib/features';
+import { useFeatures } from '../../contexts/TenantContext';
 
 interface ClientSidebarProps {
   open: boolean;
@@ -7,6 +9,8 @@ interface ClientSidebarProps {
 
 export default function ClientSidebar({ open, onClose }: ClientSidebarProps) {
   const location = useLocation();
+  const features = useFeatures().state;
+  const on = (f: FeatureId) => hasFeature(features, f);
 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
@@ -36,15 +40,21 @@ export default function ClientSidebar({ open, onClose }: ClientSidebarProps) {
       <Link to="/client/children" onClick={onClick} className={linkClass('/client/children')}>
         <span>👧</span> As minhas crianças
       </Link>
-      <Link to="/client/parties" onClick={onClick} className={linkClass('/client/parties')}>
-        <span>🎈</span> Festas
-      </Link>
-      <Link to="/client/camps" onClick={onClick} className={linkClass('/client/camps')}>
-        <span>🏕️</span> Campos
-      </Link>
-      <Link to="/eventos" onClick={onClick} className={linkClass('/eventos')}>
-        <span>🎃</span> Eventos
-      </Link>
+      {on('parties') && (
+        <Link to="/client/parties" onClick={onClick} className={linkClass('/client/parties')}>
+          <span>🎈</span> Festas
+        </Link>
+      )}
+      {on('camps') && (
+        <Link to="/client/camps" onClick={onClick} className={linkClass('/client/camps')}>
+          <span>🏕️</span> Campos
+        </Link>
+      )}
+      {on('events') && (
+        <Link to="/eventos" onClick={onClick} className={linkClass('/eventos')}>
+          <span>🎃</span> Eventos
+        </Link>
+      )}
 
       <div className="pt-3 pb-1">
         <p className="text-xs text-gray-500 uppercase tracking-wider px-3">Financeiro</p>
@@ -56,6 +66,9 @@ export default function ClientSidebar({ open, onClose }: ClientSidebarProps) {
       <div className="pt-3 pb-1">
         <p className="text-xs text-gray-500 uppercase tracking-wider px-3">Conta</p>
       </div>
+      <Link to="/explorar" onClick={onClick} className={linkClass('/explorar')}>
+        <span>🔎</span> Comparar empresas
+      </Link>
       <Link to="/client/account" onClick={onClick} className={linkClass('/client/account')}>
         <span>👤</span> A minha conta
       </Link>

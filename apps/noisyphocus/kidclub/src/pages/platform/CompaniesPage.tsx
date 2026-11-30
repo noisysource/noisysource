@@ -4,6 +4,10 @@ import { httpsCallable, getFunctions } from 'firebase/functions';
 import { getApp } from 'firebase/app';
 import { Link } from 'react-router-dom';
 import { ARCOIRIS_BRAND, brandFrom, DEFAULT_TENANT, isTenantId, tenantIdFromName, type TenantBrand } from '@shared/lib/tenant';
+import {
+  FEATURES, FEATURE_IDS, FEATURES_WITHOUT_OWN_ACCOUNTS, PLANS, PLAN_IDS, featureState, planFeatures, withAllowed,
+  type FeatureId, type FeatureState,
+} from '@shared/lib/features';
 import { db } from '../../lib/firebase';
 import { TENANT_ID, tenantHref } from '../../lib/tenant';
 
@@ -39,9 +43,13 @@ export default function CompaniesPage() {
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('Coimbra');
   const [adminEmail, setAdminEmail] = useState<Record<string, string>>({});
+  const [features, setFeatures] = useState<Record<string, FeatureState>>({});
 
   const load = useCallback(async () => {
     const snap = await getDocs(collection(db, 'tenants'));
+    const next: Record<string, FeatureState> = { [DEFAULT_TENANT]: featureState(undefined, true) };
+    for (const d of snap.docs) next[d.id] = featureState(d.data(), d.id === DEFAULT_TENANT);
+    setFeatures(next);
     setCompanies(snap.docs.filter((d) => d.id !== DEFAULT_TENANT && isTenantId(d.id)).map((d) => brandFrom(d.id, d.data())).sort((a, b) => a.name.localeCompare(b.name, 'pt')));
   }, []);
   useEffect(() => { load().catch((e) => setError(messageOf(e))); }, [load]);
@@ -60,6 +68,8 @@ export default function CompaniesPage() {
     // The company first: the rules allow nothing under `_apps/<id>` until it exists.
     await setDoc(doc(db, 'tenants', id), {
       name: name.trim(), email: email.trim(), city: city.trim(), demo: true, active: true, createdAt: serverTimestamp(),
+      // Everything a company can have without provider accounts of its own, all switched on.
+      allowed: FEATURES_WITHOUT_OWN_ACCOUNTS, enabled: FEATURES_WITHOUT_OWN_ACCOUNTS,
     });
     let copied = 0;
     for (const configId of STARTING_CONFIG) {
@@ -75,6 +85,13 @@ export default function CompaniesPage() {
   const setActive = (c: TenantBrand, active: boolean) => run(async () => {
     await updateDoc(doc(db, 'tenants', c.id), { active });
     return active ? `${c.name} reativada.` : `${c.name} desligada: ninguém a consegue abrir.`;
+  });
+
+  /** What the platform allows a company. Taking a feature away also switches it off. */
+  const saveAllowed = (c: TenantBrand, allowed: FeatureId[]) => run(async () => {
+    const state = features[c.id] ?? featureState(undefined, c.id === DEFAULT_TENANT);
+    await setDoc(doc(db, 'tenants', c.id), { ...withAllowed(state, allowed), updatedAt: serverTimestamp() }, { merge: true });
+    return `Funcionalidades de ${c.name} atualizadas.`;
   });
 
   const addAdmin = (c: TenantBrand) => run(async () => {
@@ -132,10 +149,13 @@ export default function CompaniesPage() {
         </section>
 
         <section className="space-y-3">
-          <CompanyCard brand={ARCOIRIS_BRAND} current={TENANT_ID === DEFAULT_TENANT} note="A primeira empresa. Os administradores são os de sempre." />
+          <CompanyCard brand={ARCOIRIS_BRAND} current={TENANT_ID === DEFAULT_TENANT} note="A primeira empresa. Os administradores são os de sempre.">
+            <AllowedFeatures state={features[DEFAULT_TENANT]} hasOwnAccounts busy={busy} onSave={(list) => saveAllowed(ARCOIRIS_BRAND, list)} />
+          </CompanyCard>
           {companies === null && !error && <p className="text-sm text-gray-500">A carregar…</p>}
           {companies?.map((c) => (
             <CompanyCard key={c.id} brand={c} current={TENANT_ID === c.id}>
+              <AllowedFeatures state={features[c.id]} hasOwnAccounts={false} busy={busy} onSave={(list) => saveAllowed(c, list)} />
               <div className="flex flex-wrap gap-2 items-end pt-3 border-t border-gray-100">
                 <label className="text-sm text-gray-700 flex-1 min-w-[200px]">Tornar administrador (email)
                   <input className={`${input} mt-1`} type="email" value={adminEmail[c.id] ?? ''} onChange={(e) => setAdminEmail((old) => ({ ...old, [c.id]: e.target.value }))} placeholder="pessoa@exemplo.pt" />
@@ -176,5 +196,48 @@ function CompanyCard({ brand, current, note, children }: { brand: TenantBrand; c
       </div>
       {children}
     </div>
+  );
+}
+
+/** The features the platform allows one company: tick, or start from a plan, then save. */
+function AllowedFeatures({ state, hasOwnAccounts, busy, onSave }: {
+  state: FeatureState | undefined; hasOwnAccounts: boolean; busy: boolean; onSave: (allowed: FeatureId[]) => void;
+}) {
+  const [draft, setDraft] = useState<FeatureId[] | null>(null);
+  if (!state) return null;
+  const allowed = draft ?? state.allowed;
+  const dirty = draft !== null && (draft.length !== state.allowed.length || draft.some((f) => !state.allowed.includes(f)));
+  const toggle = (f: FeatureId, on: boolean) => setDraft(FEATURE_IDS.filter((x) => (x === f ? on : allowed.includes(x))));
+  return (
+    <details className="pt-3 border-t border-gray-100" open={dirty}>
+      <summary className="text-sm font-medium text-gray-700 cursor-pointer">
+        Funcionalidades permitidas ({state.allowed.length} de {FEATURE_IDS.length}; {state.on.length} ligadas pela empresa)
+      </summary>
+      <div className="mt-3 space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-gray-500">Começar por um plano:</span>
+          {PLAN_IDS.map((p) => (
+            <button key={p} type="button" onClick={() => setDraft(planFeatures(p, hasOwnAccounts))} className="px-2.5 py-1 rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+              {PLANS[p].label}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+          {FEATURE_IDS.map((f) => {
+            const blocked = FEATURES[f].ownAccounts && !hasOwnAccounts;
+            return (
+              <label key={f} className={`flex items-start gap-2 text-sm ${blocked ? 'text-gray-400' : 'text-gray-800'}`}>
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-pink-600" checked={allowed.includes(f)} disabled={blocked || busy} onChange={(e) => toggle(f, e.target.checked)} />
+                <span>{FEATURES[f].label}{blocked && <span className="block text-xs">precisa de contas próprias da empresa</span>}</span>
+              </label>
+            );
+          })}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" disabled={!dirty || busy} onClick={() => { onSave(allowed); setDraft(null); }} className={`${button} bg-pink-600 border-pink-600 text-white disabled:opacity-40`}>Guardar</button>
+          {dirty && <button type="button" onClick={() => setDraft(null)} className={`${button} border-gray-300 text-gray-700 bg-white`}>Desfazer</button>}
+        </div>
+      </div>
+    </details>
   );
 }

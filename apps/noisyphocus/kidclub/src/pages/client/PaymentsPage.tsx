@@ -13,6 +13,7 @@ import { PAYMENT_PROOFS_ENABLED } from '../../lib/paymentProof';
 import { needsNifPrompt } from '../../lib/nif';
 import { reportClientError } from '../../lib/clientErrors';
 import { carriedCreditText, closureCreditTexts } from '../../lib/billingLines';
+import { useFeature } from '../../contexts/TenantContext';
 
 const STATUS_META: Record<string, { label: string; className: string; icon: string }> = {
   pending:    { label: 'Por pagar',             className: 'bg-yellow-50 border-yellow-200 text-yellow-800', icon: '⏳' },
@@ -148,6 +149,10 @@ export default function PaymentsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [family, setFamily] = useState<Family | null>(null);
   const { config: bank } = useBankTransferConfig();
+  // A company without online payments (packages/shared/lib/features.ts) is paid
+  // by bank transfer only: no MB WAY, no "pay several at once".
+  const onlinePayments = useFeature('online_payments');
+  const methodOf = (record: BillingRecord) => (onlinePayments ? methodFor(record) : 'bank_transfer');
 
   // Single-item payment panel
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -380,7 +385,7 @@ export default function PaymentsPage() {
       )}
 
       {/* Batch pay bar */}
-      {selected.size > 0 && (
+      {onlinePayments && selected.size > 0 && (
         <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-indigo-800">
@@ -489,7 +494,7 @@ export default function PaymentsPage() {
 
                 <div className="flex items-start gap-3">
                   {/* Checkbox (only for pending) */}
-                  {isPending && (
+                  {isPending && onlinePayments && (
                     <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(record.id)}
                       className="mt-1 w-4 h-4 rounded accent-indigo-600 cursor-pointer shrink-0" />
                   )}
@@ -557,16 +562,18 @@ export default function PaymentsPage() {
                     {/* Single-item pay panel. Bank transfer: IBAN + description, with
                         MB WAY still one click away. Months-in-order is enforced
                         server-side for Easypay only; a transfer can cover several. */}
-                    {isPending && !isSelected && methodFor(record) === 'bank_transfer' && activeId !== record.id && (
+                    {isPending && !isSelected && methodOf(record) === 'bank_transfer' && activeId !== record.id && (
                       <div className="mt-4 space-y-2">
                         <BankTransferBox record={record} bank={bank} />
-                        <button onClick={() => { setActiveId(record.id); setSelected(new Set()); }}
-                          className="w-full text-xs text-indigo-600 hover:underline py-1">
-                          Prefere pagar agora por MB WAY?
-                        </button>
+                        {onlinePayments && (
+                          <button onClick={() => { setActiveId(record.id); setSelected(new Set()); }}
+                            className="w-full text-xs text-indigo-600 hover:underline py-1">
+                            Prefere pagar agora por MB WAY?
+                          </button>
+                        )}
                       </div>
                     )}
-                    {isPending && !isSelected && (methodFor(record) !== 'bank_transfer' || activeId === record.id) && (
+                    {isPending && !isSelected && (methodOf(record) !== 'bank_transfer' || activeId === record.id) && (
                       <div className="mt-4">
                         {earlierUnpaid(records, record).length > 0 ? (
                           <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-center">

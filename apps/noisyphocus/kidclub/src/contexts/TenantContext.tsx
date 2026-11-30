@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { ARCOIRIS_BRAND, brandFrom, DEFAULT_TENANT, type TenantBrand } from '@shared/lib/tenant';
+import { featureState, hasFeature, type FeatureId, type FeatureState } from '@shared/lib/features';
 import { db } from '../lib/firebase';
 import { IS_DEFAULT_TENANT, TENANT_ID, tenantHref } from '../lib/tenant';
 
@@ -13,27 +14,48 @@ const BrandContext = createContext<TenantBrand>(ARCOIRIS_BRAND);
 
 export const useBrand = () => useContext(BrandContext);
 
-type State = { status: 'ready'; brand: TenantBrand } | { status: 'loading' } | { status: 'missing' } | { status: 'error' };
+// The current company's features (packages/shared/lib/features.ts): what the
+// platform allows it and what it switched on. Read from the same
+// `tenants/{id}` document. Arco-Íris has every feature unless its document
+// says otherwise, so its pages show at once with everything on and only
+// change if that document, read in the background, takes something away; a
+// failed read takes nothing away.
+const EVERYTHING = featureState(undefined, true);
+interface Features { state: FeatureState; reload: () => void }
+const FeaturesContext = createContext<Features>({ state: EVERYTHING, reload: () => undefined });
+
+export const useFeatures = () => useContext(FeaturesContext);
+/** Whether the current company has a feature on. */
+export const useFeature = (feature: FeatureId) => hasFeature(useContext(FeaturesContext).state, feature);
+
+type State = { status: 'ready'; brand: TenantBrand; features: FeatureState } | { status: 'loading' } | { status: 'missing' } | { status: 'error' };
 
 export function TenantProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>(IS_DEFAULT_TENANT ? { status: 'ready', brand: ARCOIRIS_BRAND } : { status: 'loading' });
+  const [state, setState] = useState<State>(IS_DEFAULT_TENANT ? { status: 'ready', brand: ARCOIRIS_BRAND, features: EVERYTHING } : { status: 'loading' });
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
-    if (IS_DEFAULT_TENANT) return;
     let live = true;
     getDoc(doc(db, 'tenants', TENANT_ID)).then(
       (snap) => {
         if (!live) return;
-        const brand = snap.exists() ? brandFrom(TENANT_ID, snap.data()) : null;
-        setState(brand?.active ? { status: 'ready', brand } : { status: 'missing' });
+        const data = snap.exists() ? snap.data() : undefined;
+        if (IS_DEFAULT_TENANT) {
+          setState({ status: 'ready', brand: ARCOIRIS_BRAND, features: featureState(data, true) });
+          return;
+        }
+        const brand = data ? brandFrom(TENANT_ID, data) : null;
+        setState(brand?.active ? { status: 'ready', brand, features: featureState(data, false) } : { status: 'missing' });
       },
-      () => { if (live) setState({ status: 'error' }); },
+      () => { if (live && !IS_DEFAULT_TENANT) setState({ status: 'error' }); },
     );
     return () => { live = false; };
-  }, []);
+  }, [version]);
 
   if (state.status === 'ready') {
     return (
+      <FeaturesContext.Provider value={{ state: state.features, reload }}>
       <BrandContext.Provider value={state.brand}>
         {state.brand.demo && (
           <div className="bg-amber-100 text-amber-900 text-xs text-center px-3 py-1.5">
@@ -43,6 +65,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         )}
         {children}
       </BrandContext.Provider>
+      </FeaturesContext.Provider>
     );
   }
   if (state.status === 'loading') {

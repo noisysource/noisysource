@@ -7,6 +7,7 @@ import { profilePaymentChoice } from '../../lib/paymentMethod';
 import { deleteField } from 'firebase/firestore';
 import { reportClientError } from '../../lib/clientErrors';
 import { useBrand } from '../../contexts/TenantContext';
+import { UseProfileFromCompany } from '../../components/client/ImportFromCompany';
 
 interface SetupForm {
   name: string;
@@ -93,6 +94,15 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
             Complete o seu perfil antes de continuar. Estes dados serão usados nas faturas.
           </p>
         </div>
+
+        <UseProfileFromCompany
+          uid={user?.uid}
+          onUse={(p) => setForm(prev => ({
+            ...prev,
+            name: p.name || prev.name, phone: p.phone, nif: p.nif, nifOptOut: p.nifOptOut,
+            street: p.street, city: p.city, postalCode: p.postalCode,
+          }))}
+        />
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">

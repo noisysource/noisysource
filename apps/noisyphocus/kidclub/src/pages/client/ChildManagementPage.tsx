@@ -10,6 +10,8 @@ import { familyService } from '../../services/familyService';
 import PlacesInput from '../../components/PlacesInput';
 import { format, eachDayOfInterval, startOfToday, addWeeks } from 'date-fns';
 import { pt } from 'date-fns/locale';
+import { useFeature } from '../../contexts/TenantContext';
+import { CopyChildrenFromCompany } from '../../components/client/ImportFromCompany';
 
 interface ChildWithSubs {
   child: Child;
@@ -494,6 +496,8 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ChildManagementPage() {
+  const hasTransport = useFeature('transport');
+  const hasStudyRoom = useFeature('study_room');
   const user = useUser();
   const [family, setFamily] = useState<Family | null>(null);
   const [childData, setChildData] = useState<ChildWithSubs[]>([]);
@@ -593,6 +597,13 @@ export default function ChildManagementPage() {
         </div>
       )}
 
+      <CopyChildrenFromCompany
+        uid={user?.uid}
+        familyId={family?.id}
+        existing={childData.map((c) => c.child)}
+        onCopied={load}
+      />
+
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">As minhas crianças</h1>
         <button onClick={() => setShowAddForm(!showAddForm)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
@@ -664,14 +675,18 @@ export default function ChildManagementPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap justify-end gap-2 ml-3">
-                      <Link to={`/client/enroll/transport?childId=${child.id}`}
-                        className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
-                        + Transporte
-                      </Link>
-                      <Link to={`/client/enroll/study?childId=${child.id}`}
-                        className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
-                        + Sala de Estudo
-                      </Link>
+                      {hasTransport && (
+                        <Link to={`/client/enroll/transport?childId=${child.id}`}
+                          className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
+                          + Transporte
+                        </Link>
+                      )}
+                      {hasStudyRoom && (
+                        <Link to={`/client/enroll/study?childId=${child.id}`}
+                          className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
+                          + Sala de Estudo
+                        </Link>
+                      )}
                     </div>
                   </div>
 

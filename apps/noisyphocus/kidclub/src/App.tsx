@@ -2,7 +2,10 @@ import { Routes, Route, BrowserRouter, Navigate } from 'react-router-dom';
 import { ImpersonationProvider } from './contexts/ImpersonationContext';
 import { ProtectRoute } from '@shared/ProtectedRoute';
 import { TenantAdminRoute } from './components/TenantAdminRoute';
+import { FeatureRoute } from './components/FeatureRoute';
 import CompaniesPage from './pages/platform/CompaniesPage';
+import FeaturesAdminPage from './pages/admin/FeaturesAdminPage';
+import ExplorePage from './pages/explore/ExplorePage';
 import NotAuthorizedPage from './pages/NotAuthorizedPage';
 import LandingPage from './pages/LandingPage';
 import { PublicPartyRequestPage, PublicPartyBookingPage } from './pages/public/PublicPartyPages';
@@ -63,16 +66,21 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         {/* Parties without an account: the request form, and the page every party email links to */}
-        <Route path="/festas" element={<PublicPartyRequestPage />} />
+        <Route path="/festas" element={<FeatureRoute feature="parties"><PublicPartyRequestPage /></FeatureRoute>} />
         <Route path="/festas/reserva/:id" element={<PublicPartyBookingPage />} />
         <Route path="/login" element={<LoginPage auth={auth} db={db} />} />
-        <Route path="/eventos" element={<EventsListPage />} />
+        <Route path="/eventos" element={<FeatureRoute feature="events"><EventsListPage /></FeatureRoute>} />
         <Route path="/eventos/inscricao/:registrationId" element={<RegistrationPage />} />
-        <Route path="/eventos/:eventId" element={<EventSignupPage />} />
+        <Route path="/eventos/:eventId" element={<FeatureRoute feature="events"><EventSignupPage /></FeatureRoute>} />
+
+        {/* Any signed-in parent: say what you need, compare the companies that offer it */}
+        <Route path="/explorar" element={<ProtectRoute><ExplorePage /></ProtectRoute>} />
 
         {/* The platform's owner: the companies */}
         <Route path="/plataforma" element={<ProtectRoute requiredRole={Role.Owner}><CompaniesPage /></ProtectRoute>} />
 
+        {/* Pages of a service are behind its feature (FeatureRoute). Pages of something a family already has
+            (a subscription, a booking, a registration) are not: switching a service off stops new sign-ups only. */}
         {/* Admin */}
         <Route
           path="/admin"
@@ -84,29 +92,30 @@ export default function App() {
         >
           <Route index element={<Navigate to="/admin/subscriptions" replace />} />
           <Route path="subscriptions" element={<SubscriptionsAdminPage />} />
-          <Route path="parties" element={<PartyAdminPage />} />
-          <Route path="party-config" element={<PartyConfigPage />} />
+          <Route path="parties" element={<FeatureRoute feature="parties"><PartyAdminPage /></FeatureRoute>} />
+          <Route path="party-config" element={<FeatureRoute feature="parties"><PartyConfigPage /></FeatureRoute>} />
           <Route path="study-pricing" element={<Navigate to="/admin/financial-summary" replace />} />
-          <Route path="financial-summary" element={<FinancialSummaryPage />} />
+          <Route path="financial-summary" element={<FeatureRoute feature="financial_summary"><FinancialSummaryPage /></FeatureRoute>} />
           <Route path="calendar" element={<CalendarPage />} />
-          <Route path="email-center" element={<EmailCenterPage />} />
-          <Route path="transport-config" element={<TransportationConfigPage />} />
-          <Route path="transportes" element={<TransportBoardPage />} />
+          <Route path="email-center" element={<FeatureRoute feature="email"><EmailCenterPage /></FeatureRoute>} />
+          <Route path="transport-config" element={<FeatureRoute feature="transport"><TransportationConfigPage /></FeatureRoute>} />
+          <Route path="transportes" element={<FeatureRoute feature="transport"><TransportBoardPage /></FeatureRoute>} />
           <Route path="transport-planner" element={<Navigate to="/admin/transportes" replace />} />
-          <Route path="camps" element={<CampsAdminPage />} />
-          <Route path="eventos" element={<AdhocEventsAdminPage />} />
+          <Route path="camps" element={<FeatureRoute feature="camps"><CampsAdminPage /></FeatureRoute>} />
+          <Route path="eventos" element={<FeatureRoute feature="events"><AdhocEventsAdminPage /></FeatureRoute>} />
           <Route path="billing" element={<BillingAdminPage />} />
           <Route path="families" element={<Navigate to="/admin/subscriptions" replace />} />
-          <Route path="config/descontos" element={<DiscountsAdminPage />} />
+          <Route path="config/descontos" element={<FeatureRoute feature="discounts"><DiscountsAdminPage /></FeatureRoute>} />
           {/* Legacy redirects */}
-          <Route path="study-room-planner" element={<StudyRoomPlannerPage />} />
+          <Route path="study-room-planner" element={<FeatureRoute feature="study_room"><StudyRoomPlannerPage /></FeatureRoute>} />
           <Route path="study-room" element={<Navigate to="/admin/subscriptions" replace />} />
           <Route path="transport" element={<Navigate to="/admin/subscriptions" replace />} />
           <Route path="enrollments" element={<Navigate to="/admin/subscriptions" replace />} />
 
           {/* Owner-only */}
-          <Route path="hr" element={<ProtectRoute requiredRole={Role.Owner}><HRPage /></ProtectRoute>} />
-          <Route path="hr/edit/:employeeId" element={<ProtectRoute requiredRole={Role.Owner}><EditEmployeePage /></ProtectRoute>} />
+          <Route path="hr" element={<FeatureRoute feature="staff"><ProtectRoute requiredRole={Role.Owner}><HRPage /></ProtectRoute></FeatureRoute>} />
+          <Route path="hr/edit/:employeeId" element={<FeatureRoute feature="staff"><ProtectRoute requiredRole={Role.Owner}><EditEmployeePage /></ProtectRoute></FeatureRoute>} />
+          <Route path="funcionalidades" element={<FeaturesAdminPage />} />
           <Route path="data-management" element={<DataManagementPage />} />
           <Route path="client-errors" element={<ClientErrorsPage />} />
         </Route>
@@ -134,8 +143,8 @@ export default function App() {
 
           {/* Subscriptions */}
           <Route path="subscriptions" element={<MySubscriptionsPage />} />
-          <Route path="enroll/study" element={<StudyRoomEnrollPage />} />
-          <Route path="enroll/transport" element={<TransportEnrollPage />} />
+          <Route path="enroll/study" element={<FeatureRoute feature="study_room"><StudyRoomEnrollPage /></FeatureRoute>} />
+          <Route path="enroll/transport" element={<FeatureRoute feature="transport"><TransportEnrollPage /></FeatureRoute>} />
 
           {/* Payments. Each invoiced month has its Vendus PDF ("Descarregar
               fatura"). The old Faturas pages read the legacy `invoices`
@@ -147,12 +156,12 @@ export default function App() {
           <Route path="account" element={<AccountPage />} />
 
           {/* Parties */}
-          <Route path="parties" element={<PartyListPage />} />
-          <Route path="parties/new" element={<PartyBookingPage />} />
+          <Route path="parties" element={<FeatureRoute feature="parties"><PartyListPage /></FeatureRoute>} />
+          <Route path="parties/new" element={<FeatureRoute feature="parties"><PartyBookingPage /></FeatureRoute>} />
           <Route path="parties/:id" element={<PartyDetailPage />} />
 
           {/* Camps */}
-          <Route path="camps" element={<ClientCampsPage />} />
+          <Route path="camps" element={<FeatureRoute feature="camps"><ClientCampsPage /></FeatureRoute>} />
 
           {/* FamilySchedulePage and ClientSchedulePage were removed: nothing
               linked to either, they showed overlapping subsets of what the
