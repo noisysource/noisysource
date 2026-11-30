@@ -4,6 +4,10 @@
 
 **Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
 
+## 2026-11-30: the bank is the truth up to the last statement
+- `withActuals` (utils/financialCalendar.ts): per company, up to its last bank movement the statements are the truth. An expected item they don't show is `missing` ("not on the bank", struck through, out of the totals and the balance); every movement nothing expected shows as itself (kind `bank`, "Other bank movements"). After the last statement: projected. A movement with no company takes its account's.
+- Every expected money item (subscriptions, loans, client payments, projected pay) now reads "projected" until matched; stored payslips don't.
+
 ## 2026-11-29, evening: calendar without the scrolling; one company picker; "Income"
 - The calendar shows the year as 12 month tiles (net and end balance, in/out bars); the picked month (this month by default) shows in full below, with ‹ › to move. The kind switches and the totals sit in one compact bar.
 - The calendar follows the company picked in the top bar (its own picker is gone).

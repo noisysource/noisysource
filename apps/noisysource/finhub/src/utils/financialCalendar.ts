@@ -38,7 +38,7 @@ export interface Trip {
   notes: string;
 }
 
-export type CalendarKind = 'day_off' | 'trip' | 'per_diem' | 'payment_in' | 'payslip' | 'tax' | 'subscription' | 'loan';
+export type CalendarKind = 'day_off' | 'trip' | 'per_diem' | 'payment_in' | 'payslip' | 'tax' | 'subscription' | 'loan' | 'bank';
 
 export interface CalendarItem {
   /** Stable across reads: Atlas keys its Google events on it. */
@@ -51,8 +51,14 @@ export interface CalendarItem {
   title: string;
   /** Money in (+) or out (−), when there is any. */
   amount?: number;
-  /** Not yet in the book: worked out from a contract's pace. */
+  /** Expected, not yet seen on the bank: worked out from a contract, a subscription, a loan. */
   projected?: boolean;
+  /**
+   * Expected in a period the statements already cover, but not found on them (29/11): the bank is
+   * the truth there, so it doesn't count in the balance. A late payment, a wrong amount, or an
+   * expectation to fix.
+   */
+  missing?: boolean;
   /** A plan he makes in FinHub (days off, trips): these go to his Google Calendar. */
   plan: boolean;
   /** Whose money it is (none for days off and trips themselves). */
@@ -138,6 +144,8 @@ export const financialCalendar = (input: {
   readonly employmentContracts?: readonly EmploymentContract[];
   /** The bank's movements (from the statements): each money item is matched to its real one. */
   readonly transactions?: readonly LedgerTransaction[];
+  /** Whose each account is: a movement with no company takes its account's. */
+  readonly accounts?: readonly { id: string; entityId: string }[];
   readonly payslips?: readonly { id: string; entityId?: string; contractId?: string; employeeName: string; payDate: string; taxDueDate: string; netPay: number; employeeWithholdings: number; employerTaxes: number }[];
   readonly subscriptions?: readonly { id: string; entityId?: string; paidByEntityId?: string; active?: boolean; name: string; amount: number; frequency: string; billingDay: number; billingMonth: number; status?: string }[];
   readonly loans?: readonly { id: string; entityId?: string; name: string; monthlyPayment: number; dueDay: number; maturityDate: string; status?: string }[];
@@ -233,30 +241,63 @@ export const financialCalendar = (input: {
   }
 
   const sorted = items.filter(inRange).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
-  if (!input.transactions?.length) return sorted;
+  if (!input.transactions?.length) return sorted.map(expected);
   // The real dates can reorder them.
-  return withActuals(sorted, input.transactions).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+  return withActuals(sorted, input.transactions, { from, to, accounts: input.accounts }).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
 };
 
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 
+/** An expected money item not (yet) on the bank reads as projected, whatever made it. */
+const expected = (i: CalendarItem): CalendarItem => (typeof i.amount === 'number' && !i.plan && !i.actual && !i.key.startsWith('pay:') && !i.key.startsWith('tax:') ? { ...i, projected: true } : i);
+
 /**
- * Connects the dots once the statements are in: each money item finds its bank movement (the
- * same company, money the same way, the amount within 3% or €1, the date within 7 days; the
- * closest), and from then on shows that one's date and amount. Each movement is used once.
+ * Connects the dots once the statements are in. Up to the last statement of each company the
+ * bank is the truth; after it, the projection:
+ * - each expected money item finds its bank movement (the same company, money the same way, the
+ *   amount within 3% or €1, the date within 7 days; the closest) and shows that one's date and
+ *   amount; each movement is used once;
+ * - an expected item the statements should have shown and don't is `missing` (out of the balance);
+ * - every movement nothing expected is shown as itself (kind `bank`), so the month adds up to the
+ *   statement.
  */
-export const withActuals = (items: readonly CalendarItem[], txs: readonly LedgerTransaction[]): CalendarItem[] => {
+export const withActuals = (
+  items: readonly CalendarItem[],
+  txs: readonly LedgerTransaction[],
+  opts: { readonly from?: string; readonly to?: string; readonly accounts?: readonly { id: string; entityId: string }[] } = {},
+): CalendarItem[] => {
+  const accountEntity = new Map((opts.accounts ?? []).map((a) => [a.id, a.entityId]));
+  // The ledger keeps amounts positive and the way the money went in the type (the reconciliation's
+  // rule: income is money in, everything else money out). The calendar's are signed.
+  const signed = (t: LedgerTransaction) => (t.type === 'income' ? Math.abs(Number(t.amount)) : -Math.abs(Number(t.amount)));
+  const entityOf = (t: LedgerTransaction) => t.entityId || accountEntity.get(t.accountId) || '';
+  // How far each company's statements go (and all of them, for an item with no company).
+  const covered = new Map<string, string>();
+  let coveredAll = '';
+  for (const t of txs) {
+    const e = entityOf(t);
+    if (t.date > (covered.get(e) ?? '')) covered.set(e, t.date);
+    if (t.date > coveredAll) coveredAll = t.date;
+  }
   const taken = new Set<string>();
-  return items.map((i) => {
+  const matched = items.map((i) => {
     if (typeof i.amount !== 'number' || i.plan) return i;
     const want = i.amount;
     const near = txs
-      .filter((t) => !taken.has(t.id) && (!i.entityId || t.entityId === i.entityId) && Math.sign(t.amount) === Math.sign(want) && Math.abs(t.amount - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= 7)
-      .sort((a, b) => Math.abs(a.amount - want) - Math.abs(b.amount - want) || daysApart(a.date, i.date) - daysApart(b.date, i.date))[0];
-    if (!near) return i;
-    taken.add(near.id);
-    return { ...i, date: near.date, amount: near.amount, projected: false, actual: { transactionId: near.id, date: near.date, amount: near.amount, description: near.description, link: near.driveWebViewLink ?? '' } };
+      .filter((t) => !taken.has(t.id) && (!i.entityId || entityOf(t) === i.entityId) && Math.sign(signed(t)) === Math.sign(want) && Math.abs(signed(t) - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= 7)
+      .sort((a, b) => Math.abs(signed(a) - want) - Math.abs(signed(b) - want) || daysApart(a.date, i.date) - daysApart(b.date, i.date))[0];
+    if (near) {
+      taken.add(near.id);
+      const amount = signed(near);
+      return { ...i, date: near.date, amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount, description: near.description, link: near.driveWebViewLink ?? '' } };
+    }
+    const until = i.entityId ? covered.get(i.entityId) : coveredAll;
+    return until && i.date <= until ? { ...expected(i), missing: true } : expected(i);
   });
+  const bank: CalendarItem[] = txs
+    .filter((t) => !taken.has(t.id) && (!opts.from || t.date >= opts.from) && (!opts.to || t.date <= opts.to) && Number(t.amount) !== 0)
+    .map((t) => ({ key: `tx:${t.id}`, kind: 'bank' as const, date: t.date, title: t.description || t.category || 'Bank movement', amount: signed(t), plan: false, entityId: entityOf(t) || undefined, actual: { transactionId: t.id, date: t.date, amount: signed(t), description: t.description, link: t.driveWebViewLink ?? '' } }));
+  return [...matched, ...bank];
 };
 
 /**
@@ -266,7 +307,7 @@ export const withActuals = (items: readonly CalendarItem[], txs: readonly Ledger
 export const withBalance = (items: readonly CalendarItem[], start: number, asOf = ''): CalendarItem[] => {
   let balance = start;
   return items.map((i) => {
-    if (typeof i.amount !== 'number' || i.date <= asOf) return i;
+    if (typeof i.amount !== 'number' || i.date <= asOf || i.missing) return i;
     balance = Math.round((balance + i.amount) * 100) / 100;
     return { ...i, balance };
   });
@@ -370,6 +411,8 @@ export interface CalendarMonth {
   byKind: { kind: CalendarKind; amount: number }[];
   /** How many money items are still projected (no document, not on the bank yet). */
   projected: number;
+  /** Expected items the month's statements don't show (out of the totals and the balance). */
+  missing: number;
   /** The balance after the month's last day (with every kind, hidden ones too). */
   closing: number;
 }
@@ -386,7 +429,7 @@ export const calendarMonths = (items: readonly CalendarItem[], balanceOn: (day: 
   return [...months.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, list]) => {
-      const money = list.filter((i) => typeof i.amount === 'number') as (CalendarItem & { amount: number })[];
+      const money = list.filter((i) => typeof i.amount === 'number' && !i.missing) as (CalendarItem & { amount: number })[];
       const kinds = new Map<CalendarKind, number>();
       for (const i of money) kinds.set(i.kind, round2((kinds.get(i.kind) ?? 0) + i.amount));
       const inflow = round2(money.reduce((n, i) => n + (i.amount > 0 ? i.amount : 0), 0));
@@ -400,6 +443,7 @@ export const calendarMonths = (items: readonly CalendarItem[], balanceOn: (day: 
         net: round2(inflow - outflow),
         byKind: [...kinds.entries()].filter(([, a]) => a !== 0).map(([kind, amount]) => ({ kind, amount })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
         projected: money.filter((i) => i.projected && !i.actual).length,
+        missing: list.filter((i) => i.missing).length,
         closing: balanceOn(`${month}-${pad(monthDays(y, m))}`),
       };
     });
