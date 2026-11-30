@@ -129,3 +129,40 @@ console.log("ok  year calendar: pay projected from the contracts (December's tax
   assert.equal(both.totalGrossIncome, one.totalGrossIncome);
   console.log("ok  IRS: a company's income source isn't counted in a person's IRS");
 }
+
+// Up to the last statement the bank is the truth (29/11): what's expected and not on it is missing,
+// and what the bank shows that nothing expected is there as itself.
+{
+  const { financialCalendar: fc, withBalance: wb, calendarMonths: cm } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+  const subs = [
+    { id: 'net', entityId: 'ns', name: 'Home internet', amount: 126.08, frequency: 'monthly', billingDay: 9, billingMonth: 1, active: true },
+    { id: 'gone', entityId: 'ns', name: 'Old tool', amount: 20, frequency: 'monthly', billingDay: 15, billingMonth: 1, active: true },
+  ];
+  const tx = (id, date, amount, description, accountId = 'acc') => ({ id, userId: 'b', entityId: '', accountId, facilityId: '', payslipId: '', date, description, category: '', type: amount > 0 ? 'income' : 'expense', amount, status: 'cleared' });
+  const items = fc({
+    from: '2026-01-01', to: '2026-02-28', today: '2026-11-29', subscriptions: subs,
+    accounts: [{ id: 'acc', entityId: 'ns' }],
+    transactions: [tx('t1', '2026-01-09', -126.08, 'DD MEO'), tx('t2', '2026-01-21', -49.9, 'COMPRA LEROY MERLIN'), tx('t3', '2026-01-31', -3, 'COMISSAO')],
+  });
+  const jan = items.filter((i) => i.date.startsWith('2026-01'));
+  const internet = jan.find((i) => i.title === 'Home internet');
+  assert.equal(internet.actual.transactionId, 't1');
+  assert.equal(internet.projected, false);
+  // Expected in January, the January statement doesn't show it: missing, out of the balance.
+  const old = jan.find((i) => i.title === 'Old tool');
+  assert.equal(old.missing, true);
+  // What the bank shows that nothing expected: there as itself, with the account's company.
+  const shop = jan.find((i) => i.key === 'tx:t2');
+  assert.equal(shop.kind, 'bank');
+  assert.equal(shop.entityId, 'ns');
+  // February is past the last statement: projected, not missing.
+  const feb = items.filter((i) => i.date.startsWith('2026-02'));
+  assert.ok(feb.every((i) => i.projected && !i.missing));
+  // The balance follows the bank in January: the missing item doesn't count.
+  const withB = wb(items, 1000);
+  assert.equal(withB.filter((i) => i.date.startsWith('2026-01') && typeof i.balance === 'number').pop().balance, 1000 - 126.08 - 49.9 - 3);
+  const months = cm(withB, () => 0);
+  assert.equal(months[0].missing, 1);
+  assert.equal(months[0].outflow, 178.98);
+  console.log("ok  calendar: the bank is the truth up to the last statement (missing, other movements); projected after it");
+}
