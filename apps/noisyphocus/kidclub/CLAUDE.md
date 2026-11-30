@@ -35,6 +35,11 @@ deployment; a company ("tenant") has an id and its data is `_apps/{tenantId}/...
   `onTenantSchedule`, `appCol()`, `isStaff()`. Never name a company in business code.
 - Rules: every rule in the `_apps/{tenantId}` block starts with `isTenant(tenantId)`; staff is `isTenantAdmin(tenantId)`.
   `pnpm test:rules:tenants` after any rules change.
+- **Features** (since 2026-11-30): what a company can do is `packages/shared/lib/features.ts` (copied to
+  `functions/src/kidclub/features.ts`). A page of a service goes behind `<FeatureRoute feature="…">`, its menu entry
+  behind `useFeature(...)`; a callable that starts something new for a family calls `assertFeature(...)`; a collection
+  families create directly gets `tenantFeatureOn(tenantId, '…')` in its create rule. A new feature = one entry in
+  `FEATURES`, the same id in `allFeatures()` in `firestore.rules`, and a check in each of those places.
 - Vendus, EasyPay and Gmail are Arco-Íris's accounts; `assertExternalCallsAllowed` refuses them for any other company.
 
 ## Firebase

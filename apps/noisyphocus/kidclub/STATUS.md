@@ -102,6 +102,69 @@ worktree after the merge.
 - Three older parent pages (subscription detail ×2, child page) show a closed day as cancelled with a "Restaurar"
   button that is refused with an explanation. Only the family calendar and the admin day editor show "Encerrado".
 
+## ☀️ 2026-11-30 (night): features per company, and the page to compare companies — same PR #211, on dev, NOT merged
+
+Built overnight on Renato's "build what's missing, we test the full app in the morning". Reading taken: steps 2 and 4 of
+the plan below (feature control; the parent's compare-and-choose flow), inside this app. **Not built: step 3**, each
+company's own Vendus, EasyPay and email accounts. That needs real accounts from a company; until then another company
+is paid by bank transfer, issues no invoices here and sends no emails, and its screens say so instead of failing.
+
+**Morning test plan (dev, `kidclub-dev-arcoiris.web.app`; hard refresh first)**
+1. **Arco-Íris, nothing changed.** `/admin`: every menu entry as before, plus "🧩 Funcionalidades" under Admin. As a
+   parent: children, enrol, Pagamentos with MB WAY as before.
+2. **Give the test company its features.** `/plataforma` → the company you made last night shows "0 de 11" (it was made
+   before features existed) → open "Funcionalidades permitidas" → press **Pro** → Guardar. It gets everything except
+   online payments, invoicing and email (greyed: "precisa de contas próprias").
+3. **Company switches things off.** Open that company → `/admin/funcionalidades` → switch **Festas** off. The Festas
+   menu disappears in admin and for parents, `/festas` says the company doesn't have it, the landing page drops the card.
+   Switch it back on.
+4. **Platform takes something away.** `/plataforma` → untick Transporte for the test company → Guardar. In the company:
+   no "+ Transporte", no Transportes menu; in its Funcionalidades it shows as not included. Tick it back.
+5. **Compare companies.** As a parent in Arco-Íris: menu **🔎 Comparar empresas** (`/explorar`) → Transporte → 1 child,
+   5 days, ida e volta → both companies with a monthly price (same number at first: the test company started with a
+   copy of Arco-Íris's prices). Change the test company's price per trip in its admin (Transportes → config) and look
+   again: the order follows the price.
+6. **Continue in the other company.** Press "Continuar em <test company>" → its profile page offers **"Usar os mesmos
+   dados"** → save → "As minhas crianças" offers to **add the children you have in Arco-Íris** → "+ Transporte" → submit.
+   In the test company's `/admin`, the request is there; in Arco-Íris's, it is not.
+7. **A company without online payments.** In the test company, a bill (Cobranças) shows the parent bank transfer only,
+   no MB WAY; "marcar como pago" in admin records the payment and reports no invoice error.
+
+**What was built**
+- **Features** (`packages/shared/lib/features.ts`, copied to `functions/src/kidclub/features.ts`): 11 of them: the
+  services (transport, study room, parties, camps, events) and back office (online payments, invoicing, email,
+  discounts, financial summary, staff). On each company's public document `tenants/{id}`: `allowed` (the platform's to
+  give, `/plataforma`, with Starter / Growth / Pro shortcuts) and `enabled` (the company's to switch,
+  `/admin/funcionalidades`). ON = in both. **Arco-Íris has every feature unless a `tenants/arcoiris` document says
+  otherwise**, and failing to read that document takes nothing away.
+- **Enforced in three places.** App: routes (`FeatureRoute`), admin and parent menus, enrol buttons, landing cards,
+  Pagamentos. Functions (`assertFeature`): camp sign-up, party request, event registration, MB WAY / Multibanco / card,
+  invoice retry; invoicing and the Vendus client sync are skipped quietly, emails are set aside (`status: "skipped"`).
+  Rules (`tenantFeatureOn`): a family can't create a study room, transport or party request for a service that is off;
+  staff still can. Only the owner changes `allowed`; a company's staff change `enabled` only, within `allowed`.
+- Switching a service off stops new sign-ups and hides it; what families already have (subscriptions, bookings, bills)
+  stays reachable.
+- **`/explorar`** (any signed-in parent): pick a service, say how many children and days, see every active company that
+  has it on with its monthly price from that company's own settings (`src/lib/compare.ts`, the enrolment pages'
+  formulas, before discounts). Parties show "desde … + IVA"; camps and events link to the company. Same order for every
+  company: priced first, cheapest first, then by name.
+- **Reusing your details** (`src/lib/importFromCompany.ts`): arriving from another company (`&de=<id>`), a parent can
+  copy their own profile and children. Each company keeps its own copy; nothing links them afterwards.
+
+**Checked.** Functions: 613 tests (17 on features). App: 62 tests (9 on prices), build, no new type errors. Rules: all ten
+suites in CI; `kidclub-tenants` now has 78 checks (26 on features). In a browser with the network cut: Arco-Íris's
+public pages open with everything on. Dev deploy: see the PR's checks.
+**Not checked: anything signed in.** `/explorar`, the two admin pages and the copy of profile and children were never run
+against Firestore. Expect small things in the morning; the test plan above is the first real run.
+
+**Known gaps**
+- A company made before tonight has no features until step 2 above.
+- `/explorar` prices ignore discounts and the every-other-week pattern; camps and events have no price there.
+- The cross-links between the two enrol pages ("também quer transporte?") aren't hidden when the other service is off;
+  they land on the "not available" page.
+- Closures and the calendar aren't features (always on). Email texts and the landing description are still Arco-Íris's.
+- Turning `online_payments` off for Arco-Íris hides MB WAY for its families at once: don't, unless you mean it.
+
 ## 🏢 2026-11-29: KidClub serves several companies (step 1 of 4) — PR #211, branch `agent/kidclub-platform`, on dev, NOT merged
 
 **The decision (Renato, 2026-11-29):** KidClub becomes the platform, owned by Noisy Source; the business that was called
@@ -162,8 +225,9 @@ hash in their name and stay cached), which is the fix the 2026-11-18 note below 
 "no KidClub function assumes one company" (`functions/src/kidclub/tenant.test.ts`) fails until they use the `onTenant*`
 wrappers and `isStaff` (done for `setClubClosures`, #175).
 
-**Next steps:** 2. roles and test companies tried by real people; 3. Vendus, EasyPay and email per company;
-4. the comparison flow, feature switches and plans from `apps/noisysource/platform`.
+**Next steps (as of 2026-11-30):** steps 2 and 4 are built (section above). Left: 3. Vendus, EasyPay and email per
+company (needs a company's real accounts; design first: where each company's credentials live); real people trying
+test companies; what a company pays the platform (the plans are only shortcuts for ticking features today).
 
 **Risky / needs a decision**
 - **The users rule hole is fixed in prod** by hotfix #215 (merged 2026-11-29 23:13; this branch has the same rule plus "no

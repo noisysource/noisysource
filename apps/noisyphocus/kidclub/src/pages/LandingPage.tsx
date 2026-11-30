@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import SocialShare from '../components/SocialShare';
 import UpcomingEventsBanner from './events/UpcomingEventsBanner';
-import { useBrand } from '../contexts/TenantContext';
+import { useBrand, useFeatures } from '../contexts/TenantContext';
+import { hasFeature } from '@shared/lib/features';
 
 export default function LandingPage() {
   const brand = useBrand();
+  // Only the services this company has on (packages/shared/lib/features.ts).
+  const features = useFeatures().state;
   const [lang, setLang] = useState<'pt' | 'en'>('pt');
 
   const pt = lang === 'pt';
@@ -13,6 +16,7 @@ export default function LandingPage() {
   const services = [
     {
       emoji: '🎈',
+      feature: 'parties' as const,
       title: pt ? 'Festas' : 'Parties',
       desc: pt
         ? 'Festas de aniversário únicas com muita animação, jogos e diversão para todas as idades.'
@@ -24,6 +28,7 @@ export default function LandingPage() {
     },
     {
       emoji: '🎄',
+      feature: 'camps' as const,
       title: pt ? 'Campos de Férias' : 'Holiday Camps',
       desc: pt
         ? 'Campos de férias de Natal e Verão com atividades criativas, desporto e muita magia.'
@@ -33,6 +38,7 @@ export default function LandingPage() {
     },
     {
       emoji: '📚',
+      feature: 'study_room' as const,
       title: pt ? 'Sala de Estudo' : 'Study Room',
       desc: pt
         ? 'Apoio escolar personalizado com método, carinho e acompanhamento próximo de cada criança.'
@@ -42,6 +48,7 @@ export default function LandingPage() {
     },
     {
       emoji: '🚌',
+      feature: 'transport' as const,
       title: pt ? 'Transporte Escolar' : 'School Transport',
       desc: pt
         ? 'Serviço de transporte seguro e pontual de e para a escola, com rotas flexíveis.'
@@ -75,8 +82,8 @@ export default function LandingPage() {
         <h1 className="text-4xl font-bold mb-3 text-pink-600">{brand.name}</h1>
         <p className="text-lg text-gray-700 mb-8 max-w-xl mx-auto">
           {pt
-            ? 'Educação, diversão e momentos felizes para crianças em Coimbra.'
-            : 'Education, fun and happy moments for children in Coimbra.'}
+            ? `Educação, diversão e momentos felizes para crianças${brand.city ? ` em ${brand.city}` : ''}.`
+            : `Education, fun and happy moments for children${brand.city ? ` in ${brand.city}` : ''}.`}
         </p>
         <Link
           to="/login"
@@ -95,7 +102,7 @@ export default function LandingPage() {
             {pt ? 'Os nossos serviços' : 'Our services'}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {services.map((s) => {
+            {services.filter((s) => hasFeature(features, s.feature)).map((s) => {
               const card = (
                 <>
                   <p className="text-3xl mb-3">{s.emoji}</p>

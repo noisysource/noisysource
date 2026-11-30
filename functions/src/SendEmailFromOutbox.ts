@@ -1,5 +1,7 @@
 import * as admin from "firebase-admin";
 import { currentTenant, onTenantDocumentCreated, tenantPath } from "./kidclub/tenant";
+import { tenantFeatures } from "./kidclub/tenantFeatures";
+import { hasFeature } from "./kidclub/features";
 
 import { google } from "googleapis";
 import { assertExternalCallsAllowed } from "./externalGuard";
@@ -109,6 +111,13 @@ export const sendEmailFromOutbox = onTenantDocumentCreated(
   async (event) => {
     const snap = event.data;
     if (!snap) return;
+
+    // A company without the email feature sends nothing (it has no sender of
+    // its own): its emails are set aside, quietly, instead of failing.
+    if (!hasFeature(await tenantFeatures(), "email")) {
+      await snap.ref.update({ status: "skipped", error: "This company doesn't have the email feature." });
+      return;
+    }
 
     // Lease the doc: queued -> processing
     await db.runTransaction(async (tx) => {
