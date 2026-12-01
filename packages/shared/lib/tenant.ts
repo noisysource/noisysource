@@ -24,6 +24,8 @@ export interface TenantBrand {
   name: string;
   /** "Arco-Íris": where the full name doesn't fit, or in a sentence. */
   shortName: string;
+  /** One or two lines on what the company does, for the page that compares companies. */
+  description: string;
   /** The legal entity behind the brand, for the terms and the privacy policy. */
   legalName: string;
   nif: string;
@@ -40,6 +42,7 @@ export const ARCOIRIS_BRAND: TenantBrand = {
   id: DEFAULT_TENANT,
   name: 'Arco-Íris da Pequenada',
   shortName: 'Arco-Íris',
+  description: 'Sala de estudo, transporte escolar, festas de aniversário e campos de férias.',
   legalName: 'Noisy Phocus, Lda.',
   nif: '518942120',
   email: 'geral.arcoirisdapequenada@gmail.com',
@@ -60,6 +63,7 @@ export function brandFrom(id: string, data: Record<string, unknown> | undefined 
     id,
     name,
     shortName: text(data?.shortName, 40) || name,
+    description: text(data?.description, 300),
     legalName: text(data?.legalName, 120) || name,
     nif: text(data?.nif, 20),
     email: text(data?.email),
@@ -98,3 +102,12 @@ export function isTenantStaff(
   if (user.roles?.owner === true) return true;
   return tenantId === DEFAULT_TENANT ? user.roles?.rainbowAdmin === true : user.tenants?.[tenantId] === 'admin';
 }
+
+/**
+ * The pages that are the platform's own, not a company's: comparing the
+ * companies, and the owner's list of them. They look the same whatever
+ * company the tab was last on, and say nothing about being "in" one.
+ */
+export const PLATFORM_PATHS = ['/explorar', '/plataforma'];
+export const isPlatformPath = (pathname: string): boolean =>
+  PLATFORM_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

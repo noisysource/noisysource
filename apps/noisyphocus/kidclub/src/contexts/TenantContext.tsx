@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { ARCOIRIS_BRAND, brandFrom, DEFAULT_TENANT, type TenantBrand } from '@shared/lib/tenant';
+import { ARCOIRIS_BRAND, brandFrom, DEFAULT_TENANT, isPlatformPath, type TenantBrand } from '@shared/lib/tenant';
 import { featureState, hasFeature, type FeatureId, type FeatureState } from '@shared/lib/features';
 import { db } from '../lib/firebase';
 import { IS_DEFAULT_TENANT, TENANT_ID, tenantHref } from '../lib/tenant';
@@ -57,17 +57,14 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     return (
       <FeaturesContext.Provider value={{ state: state.features, reload }}>
       <BrandContext.Provider value={state.brand}>
-        {state.brand.demo && (
-          <div className="bg-amber-100 text-amber-900 text-xs text-center px-3 py-1.5">
-            Empresa de teste: {state.brand.name}. Nada aqui é real.{' '}
-            <a className="underline font-medium" href={tenantHref(DEFAULT_TENANT)}>Voltar ao {ARCOIRIS_BRAND.shortName}</a>
-          </div>
-        )}
         {children}
       </BrandContext.Provider>
       </FeaturesContext.Provider>
     );
   }
+  // The platform's own pages don't depend on the company the tab was on: if
+  // that one can't be opened, they still show.
+  if (state.status !== 'loading' && isPlatformPath(window.location.pathname)) return <>{children}</>;
   if (state.status === 'loading') {
     return <div className="min-h-screen flex items-center justify-center"><div className="w-6 h-6 border-2 border-pink-500 border-t-transparent rounded-full animate-spin" /></div>;
   }
@@ -84,6 +81,21 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         </p>
         <a className="inline-block text-sm font-medium text-blue-600 underline" href={tenantHref(DEFAULT_TENANT)}>Ir para {ARCOIRIS_BRAND.name}</a>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The amber bar on a test company's pages. Rendered inside the router (App):
+ * it is the company's, so the platform's own pages don't show it.
+ */
+export function TenantBanner({ pathname }: { pathname: string }) {
+  const brand = useBrand();
+  if (!brand.demo || isPlatformPath(pathname)) return null;
+  return (
+    <div className="bg-amber-100 text-amber-900 text-xs text-center px-3 py-1.5">
+      Empresa de teste: {brand.name}. Nada aqui é real.{' '}
+      <a className="underline font-medium" href={tenantHref(DEFAULT_TENANT)}>Voltar ao {ARCOIRIS_BRAND.shortName}</a>
     </div>
   );
 }

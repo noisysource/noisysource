@@ -102,6 +102,25 @@ worktree after the merge.
 - Three older parent pages (subscription detail ×2, child page) show a closed day as cancelled with a "Restaurar"
   button that is refused with an explanation. Only the family calendar and the admin day editor show "Encerrado".
 
+## 🧪 2026-12-01: Renato tested it. Works; the UI doesn't; more test data
+
+His verdict after the morning test plan below: "functionality wise looks good, the UI is really bad". Two things done
+the same evening, and one opened:
+- **`/explorar` is the platform's page, not a company's.** It read as being "inside" the company the tab was on
+  (Vitamina Natureza, his test company). Now: a KidClub header, no test-company bar, no "onde está agora", and it opens
+  even if the tab's company can't be. `/explorar` and `/plataforma` are the platform's own pages
+  (`PLATFORM_PATHS`, `packages/shared/lib/tenant.ts`); the amber bar is `TenantBanner`, drawn inside the router.
+- **Sample companies.** `/plataforma` → "Criar empresas de exemplo": eight invented companies
+  (`src/pages/platform/sampleCompanies.ts`): Girassol Kids (every service), Colmeia dos Miúdos (three, transport in its
+  plan but off), Rota Júnior and Trilho Seguro (transport only; the second with no price published), Pequenos Sábios
+  (study room only), Festa na Lua (parties, events), Aventura Verde (camps, events), Mundo dos Pequenos (study room,
+  transport). Each with its own prices on top of a copy of Arco-Íris's settings. Existing companies are never touched.
+  Test companies can be deleted there (settings and the company; what families created in one stays, out of reach).
+- **Open: the UI.** Not started. Still to decide with Renato: which screens first, one KidClub look or each company's
+  own colours inside a KidClub frame, and whether parents get a platform home that isn't a company's landing page.
+  Related and undecided: a parent's profile and children kept once at platform level, not copied company to company.
+- Not checked signed in: the sample companies button and the new `/explorar` header (tests cover the data and prices).
+
 ## ☀️ 2026-11-30 (night): features per company, and the page to compare companies — same PR #211, on dev, NOT merged
 
 Built overnight on Renato's "build what's missing, we test the full app in the morning". Reading taken: steps 2 and 4 of

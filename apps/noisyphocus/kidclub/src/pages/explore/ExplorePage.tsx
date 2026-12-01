@@ -5,7 +5,7 @@ import type { PartyConfig, StudyCenterConfig, TransportationConfig } from '@shar
 import { ARCOIRIS_BRAND, brandFrom, DEFAULT_TENANT, isTenantId, type TenantBrand } from '@shared/lib/tenant';
 import { FEATURES, SERVICE_FEATURES, featureState, hasFeature, type FeatureId, type FeatureState } from '@shared/lib/features';
 import { db } from '../../lib/firebase';
-import { TENANT_ID, tenantHrefFromHere } from '../../lib/tenant';
+import { tenantHrefFromHere } from '../../lib/tenant';
 import { byPrice, partyFrom, studyMonthly, transportMonthly, type Priced } from '../../lib/compare';
 import { useBrand } from '../../contexts/TenantContext';
 
@@ -100,13 +100,18 @@ export default function ExplorePage() {
   return (
     <div className="min-h-screen bg-gray-50 font-[Fredoka]">
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
+        {/* The platform's own header: this page belongs to no company. */}
         <div className="flex items-center justify-between gap-3">
-          <Link to="/client" className="text-sm font-medium text-blue-600 hover:underline">← {here.shortName}</Link>
+          <span className="inline-flex items-center gap-2 text-lg font-extrabold tracking-tight text-gray-900">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-600 text-white" aria-hidden>K</span>
+            KidClub
+          </span>
+          <Link to="/client" className="text-sm font-medium text-blue-600 hover:underline">A minha área em {here.shortName}</Link>
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-800">{service ? FEATURES[service].label : 'De que é que precisa?'}</h1>
           <p className="text-sm text-gray-600 mt-1">
-            {service ? 'As empresas que têm este serviço, cada uma com o seu preço.' : 'Diga o que procura e compare as empresas que o fazem.'}
+            {service ? 'Todas as empresas que têm este serviço, cada uma com o seu preço.' : 'Diga o que procura e compare todas as empresas que o fazem.'}
           </p>
         </div>
 
@@ -164,10 +169,10 @@ export default function ExplorePage() {
                         <p className="font-semibold text-gray-800 flex flex-wrap items-center gap-2">
                           {brand.name}
                           {brand.demo && <span className="text-xs font-medium bg-amber-100 text-amber-900 rounded-full px-2 py-0.5">Teste</span>}
-                          {brand.id === TENANT_ID && <span className="text-xs font-medium bg-blue-100 text-blue-800 rounded-full px-2 py-0.5">Onde está agora</span>}
                         </p>
                         {brand.city && <p className="text-sm text-gray-500">{brand.city}</p>}
-                        <p className="text-sm text-gray-600 mt-1">{item.note}</p>
+                        {brand.description && <p className="text-sm text-gray-600 mt-1">{brand.description}</p>}
+                        <p className="text-xs text-gray-500 mt-1">{item.note}</p>
                       </div>
                       <div className="sm:text-right shrink-0">
                         {price == null
@@ -191,7 +196,7 @@ export default function ExplorePage() {
               <p className="text-xs text-gray-500">
                 A ordem é igual para todas as empresas: primeiro as que têm preço, da mais barata para a mais cara.
                 {(service === 'transport' || service === 'study_room') && ' Preços com IVA, antes de descontos (irmãos, várias viagens); cada empresa confirma a inscrição e o valor.'}
-                {' '}Ao continuar, pode usar os dados que já deu a {here.shortName}.
+                {' '}Ao continuar numa empresa, pode usar os dados que já deu a outra.
               </p>
             )}
           </>

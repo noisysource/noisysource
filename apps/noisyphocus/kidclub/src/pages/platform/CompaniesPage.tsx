@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { httpsCallable, getFunctions } from 'firebase/functions';
 import { getApp } from 'firebase/app';
 import { Link } from 'react-router-dom';
@@ -10,6 +10,7 @@ import {
 } from '@shared/lib/features';
 import { db } from '../../lib/firebase';
 import { TENANT_ID, tenantHref } from '../../lib/tenant';
+import { SAMPLE_COMPANIES, SAMPLE_CONFIG, sampleConfig } from './sampleCompanies';
 
 // The platform owner's page (/plataforma, roles.owner): the companies KidClub
 // serves. Arco-Íris is always there and has no document; any other company is
@@ -82,6 +83,39 @@ export default function CompaniesPage() {
     return `Empresa “${name.trim()}” criada, com ${copied} definições copiadas do ${ARCOIRIS_BRAND.shortName}.`;
   });
 
+  /** The invented companies of sampleCompanies.ts that don't exist yet. Never touches one that does. */
+  const createSamples = () => run(async () => {
+    const base: Record<string, Record<string, unknown> | undefined> = {};
+    for (const { id: configId } of SAMPLE_CONFIG) {
+      const snap = await getDoc(doc(db, '_apps', DEFAULT_TENANT, 'config', configId));
+      base[configId] = snap.exists() ? snap.data() : undefined;
+    }
+    let created = 0;
+    for (const sample of SAMPLE_COMPANIES) {
+      if ((await getDoc(doc(db, 'tenants', sample.id))).exists()) continue;
+      // The company first: the rules allow nothing under `_apps/<id>` until it exists.
+      await setDoc(doc(db, 'tenants', sample.id), {
+        name: sample.name, email: sample.email, city: sample.city, description: sample.description,
+        demo: true, sample: true, active: true, createdAt: serverTimestamp(),
+        allowed: sample.allowed, enabled: sample.enabled ?? sample.allowed,
+      });
+      for (const { id: configId } of SAMPLE_CONFIG) {
+        const data = sampleConfig(sample, configId, base[configId]);
+        if (data) await setDoc(doc(db, '_apps', sample.id, 'config', configId), data);
+      }
+      created++;
+    }
+    return created ? `${created} empresas de exemplo criadas.` : 'As empresas de exemplo já existem todas.';
+  });
+
+  /** Removes a test company: its settings, then the company. What families created in it stays in the database, out of reach. */
+  const remove = (c: TenantBrand) => run(async () => {
+    if (!c.demo) throw new Error('Só as empresas de teste podem ser apagadas aqui.');
+    for (const { id: configId } of SAMPLE_CONFIG) await deleteDoc(doc(db, '_apps', c.id, 'config', configId));
+    await deleteDoc(doc(db, 'tenants', c.id));
+    return `${c.name} apagada.`;
+  });
+
   const setActive = (c: TenantBrand, active: boolean) => run(async () => {
     await updateDoc(doc(db, 'tenants', c.id), { active });
     return active ? `${c.name} reativada.` : `${c.name} desligada: ninguém a consegue abrir.`;
@@ -148,6 +182,18 @@ export default function CompaniesPage() {
           </button>
         </section>
 
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
+          <h2 className="font-semibold text-gray-800">Empresas de exemplo</h2>
+          <p className="text-sm text-gray-600">
+            {SAMPLE_COMPANIES.length} empresas inventadas para testar: umas com todos os serviços, outras só com um, com preços diferentes,
+            uma sem preço publicado e uma com um serviço desligado. Ficam marcadas como “Teste”. As que já existirem não são alteradas.
+          </p>
+          <p className="text-xs text-gray-500">{SAMPLE_COMPANIES.map((c) => c.name).join(' · ')}</p>
+          <button type="button" disabled={busy} onClick={createSamples} className={`${button} bg-pink-600 border-pink-600 text-white disabled:opacity-40`}>
+            {busy ? 'A criar…' : 'Criar empresas de exemplo'}
+          </button>
+        </section>
+
         <section className="space-y-3">
           <CompanyCard brand={ARCOIRIS_BRAND} current={TENANT_ID === DEFAULT_TENANT} note="A primeira empresa. Os administradores são os de sempre.">
             <AllowedFeatures state={features[DEFAULT_TENANT]} hasOwnAccounts busy={busy} onSave={(list) => saveAllowed(ARCOIRIS_BRAND, list)} />
@@ -164,6 +210,11 @@ export default function CompaniesPage() {
                 <button type="button" disabled={busy} onClick={() => setActive(c, !c.active)} className={`${button} ${c.active ? 'border-red-200 text-red-700' : 'border-green-300 text-green-800'} bg-white`}>
                   {c.active ? 'Desligar' : 'Reativar'}
                 </button>
+                {c.demo && (
+                  <button type="button" disabled={busy} onClick={() => { if (window.confirm(`Apagar ${c.name}? As inscrições e famílias criadas nela deixam de estar acessíveis.`)) remove(c); }} className={`${button} border-red-200 text-red-700 bg-white`}>
+                    Apagar
+                  </button>
+                )}
               </div>
             </CompanyCard>
           ))}
@@ -185,6 +236,7 @@ function CompanyCard({ brand, current, note, children }: { brand: TenantBrand; c
             {current && <span className="text-xs font-medium bg-blue-100 text-blue-800 rounded-full px-2 py-0.5">Aberta neste separador</span>}
           </p>
           <p className="text-sm text-gray-500 break-all">{[brand.city, brand.email, `?empresa=${brand.id}`].filter(Boolean).join(' · ')}</p>
+          {brand.description && <p className="text-sm text-gray-600 mt-1">{brand.description}</p>}
           {note && <p className="text-xs text-gray-500 mt-1">{note}</p>}
         </div>
         {brand.active && (

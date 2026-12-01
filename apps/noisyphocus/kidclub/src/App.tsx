@@ -1,4 +1,5 @@
-import { Routes, Route, BrowserRouter, Navigate } from 'react-router-dom';
+import { Routes, Route, BrowserRouter, Navigate, useLocation } from 'react-router-dom';
+import { TenantBanner } from './contexts/TenantContext';
 import { ImpersonationProvider } from './contexts/ImpersonationContext';
 import { ProtectRoute } from '@shared/ProtectedRoute';
 import { TenantAdminRoute } from './components/TenantAdminRoute';
@@ -58,10 +59,16 @@ import EventSignupPage from './pages/events/EventSignupPage';
 import RegistrationPage from './pages/events/RegistrationPage';
 import TermsPage from './pages/TermsPage';
 
+/** The test-company bar, hidden on the platform's own pages. */
+function CompanyBanner() {
+  return <TenantBanner pathname={useLocation().pathname} />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <ImpersonationProvider>
+        <CompanyBanner />
       <Analytics />
       <Routes>
         <Route path="/" element={<LandingPage />} />
