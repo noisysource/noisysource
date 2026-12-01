@@ -139,10 +139,12 @@ service cloud.firestore {
 
     match /domotics_state/{docId} {
       // `media` is the TV, Roomba and cameras' state; `snap_<camera>` a camera's
-      // last snapshot, taken when the owner asks for one from away. Atlas sees
-      // the house's state, the TV and the Roomba included, but not what the
-      // cameras see.
-      allow read: if isDomoticsOwner() || (isAtlas() && !docId.matches('snap_.*'));
+      // last snapshot, taken when the owner asks for one from away;
+      // `rtc_<camera>` the bridge's answer to the owner's live-view handshake
+      // (it opens that camera's video to whoever holds it, and carries the
+      // house's addresses). Atlas sees the house's state, the TV and the Roomba
+      // included, but not what the cameras see.
+      allow read: if isDomoticsOwner() || (isAtlas() && !docId.matches('(snap|rtc)_.*'));
       allow write: if isBridge();
     }
 

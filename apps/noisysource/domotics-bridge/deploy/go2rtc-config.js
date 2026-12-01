@@ -12,6 +12,12 @@
  * (src/media/tapo.ts, streamName): `cam_<id>` (stream1, full resolution) and
  * `cam_<id>_sd` (stream2, 640×360), which the app plays and snapshots come
  * from. The Pi 1 copes with the second; the first is there for a computer.
+ *
+ *   node deploy/go2rtc-config.js --away
+ *
+ * also tells go2rtc to offer the house's public address for live video, so the
+ * hosted app has a chance of playing it away from home (deploy/README.md,
+ * "Live video in the hosted app"). No router port is opened by this.
  */
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -40,6 +46,11 @@ const yaml = [
   '  listen: ""   # go2rtc does not re-serve RTSP; nothing needs it',
   'webrtc:',
   '  listen: ":8555"',
+  ...(process.argv.includes('--away') ? [
+    '  # --away: go2rtc asks a public STUN server for the house\'s address and offers it too.',
+    '  candidates:',
+    '    - stun:8555',
+  ] : []),
   'log:',
   '  level: warn',
   'streams:',
@@ -52,4 +63,4 @@ const yaml = [
 
 const out = join(dir, 'go2rtc.yaml');
 writeFileSync(out, yaml, { mode: 0o600 });
-console.log(`Wrote ${out}: ${cameras.map(c => c.id).join(', ')}`);
+console.log(`Wrote ${out}: ${cameras.map(c => c.id).join(', ')}${process.argv.includes('--away') ? ' (with the public address for live video away from home)' : ''}`);

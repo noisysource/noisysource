@@ -3,7 +3,8 @@
 //   - domotics_config/media_devices holds their passwords: the bridge reads it,
 //     nobody writes it from a client, and nobody else reads it;
 //   - domotics_state/media (their state) is read like the rest of the house's state;
-//   - domotics_state/snap_<camera> (a snapshot) is the owner's alone, not Atlas's;
+//   - domotics_state/snap_<camera> (a snapshot) and rtc_<camera> (a live-view
+//     answer) are the owner's alone, not Atlas's;
 //   - the owner can queue media commands; Atlas still can't (isAtlasCommand).
 // Run: pnpm test:rules:domotics (needs Java).
 const { initializeApp } = require('firebase/app');
@@ -46,6 +47,7 @@ async function expect(outcome, label, fn) {
   await seed('domotics_config/media_devices', { cameras: { arrayValue: {} } });
   await seed('domotics_state/media', { tvs: { arrayValue: {} } });
   await seed('domotics_state/snap_entrada', { image: { stringValue: 'x' } });
+  await seed('domotics_state/rtc_entrada', { session: { stringValue: 'abcd1234' }, answer: { stringValue: 'v=0' } });
 
   const owner = client('owner', 'admin@noisysource.com');
   const bridge = client('bridge', 'domotics-bridge@kidclub.pt');
@@ -68,12 +70,21 @@ async function expect(outcome, label, fn) {
   await expect('allowed', 'bridge writes a snapshot', () => setDoc(doc(bridge, 'domotics_state/snap_entrada'), { image: 'y' }));
   await expect('allowed', 'owner reads a snapshot', () => getDoc(doc(owner, 'domotics_state/snap_entrada')));
   await expect('denied', 'Atlas reads a snapshot', () => getDoc(doc(atlas, 'domotics_state/snap_entrada')));
+  await expect('allowed', 'bridge writes a live-view answer', () => setDoc(doc(bridge, 'domotics_state/rtc_entrada'), { session: 'abcd1234', answer: 'v=0' }));
+  await expect('allowed', 'owner reads a live-view answer', () => getDoc(doc(owner, 'domotics_state/rtc_entrada')));
+  await expect('denied', 'Atlas reads a live-view answer', () => getDoc(doc(atlas, 'domotics_state/rtc_entrada')));
+  await expect('denied', 'stranger reads a live-view answer', () => getDoc(doc(stranger, 'domotics_state/rtc_entrada')));
+  await expect('denied', 'owner writes a live-view answer', () => setDoc(doc(owner, 'domotics_state/rtc_entrada'), { answer: 'v=0' }));
   await expect('allowed', 'Atlas still reads the tuya state', () => getDoc(doc(atlas, 'domotics_state/tuya')));
 
   await expect('allowed', 'owner queues a TV command', () => addDoc(collection(owner, 'domotics_commands'),
     { deviceId: 'tv:sala', commands: [{ code: 'power', value: false }], createdAt: serverTimestamp() }));
   await expect('allowed', 'owner queues a snapshot request', () => addDoc(collection(owner, 'domotics_commands'),
     { deviceId: 'cam:entrada', commands: [{ code: 'snapshot', value: true }], createdAt: serverTimestamp() }));
+  await expect('allowed', 'owner queues a live-view offer', () => addDoc(collection(owner, 'domotics_commands'),
+    { deviceId: 'cam:entrada', commands: [{ code: 'webrtc', value: { sdp: 'v=0', session: 'abcd1234' } }], createdAt: serverTimestamp() }));
+  await expect('denied', 'Atlas queues a live-view offer', () => addDoc(collection(atlas, 'domotics_commands'),
+    { deviceId: 'cam:entrada', commands: [{ code: 'webrtc', value: { sdp: 'v=0', session: 'abcd1234' } }], createdAt: serverTimestamp() }));
   await expect('denied', 'Atlas queues a Roomba command', () => addDoc(collection(atlas, 'domotics_commands'),
     { deviceId: 'roomba:r1', commands: [{ code: 'action', value: 'start' }], createdAt: serverTimestamp() }));
 

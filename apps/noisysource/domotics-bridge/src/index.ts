@@ -661,6 +661,7 @@ async function handleRelayCommand(docId: string, data: Record<string, unknown>) 
     void (async () => {
       try {
         if (commands.some(c => c?.code === 'snapshot')) await media.relaySnapshot(deviceId);
+        else if (commands.some(c => c?.code === 'webrtc')) await media.relayRtc(deviceId, commands);
         else await media.command(deviceId, commands);
         await db!.deleteDoc(path);
       } catch (err) {

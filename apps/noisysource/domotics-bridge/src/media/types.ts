@@ -112,6 +112,12 @@ export interface MediaState {
    * (e.g. `http://192.168.1.125:1984`). Null when not set up.
    */
   liveBase: string | null;
+  /**
+   * This bridge answers WebRTC offers sent through the relay (a `webrtc`
+   * command on a camera), so the hosted app can show live video. False without
+   * go2rtc or with the relay off.
+   */
+  rtc: boolean;
   updatedAt: number;
 }
 

@@ -11,7 +11,10 @@ import type { CameraConfig, CameraState, MediaCommand } from './types';
  *   - says whether a camera is there (RTSP port answers),
  *   - pans and tilts it over ONVIF,
  *   - asks go2rtc for a snapshot, to hand to an app outside the house through
- *     the relay.
+ *     the relay,
+ *   - passes a browser's WebRTC offer to go2rtc and the answer back, so the
+ *     hosted app can play live video. Only those two texts go through the
+ *     bridge; the video itself travels from go2rtc straight to the browser.
  */
 
 const ONVIF_PORT = 2020;
@@ -21,6 +24,27 @@ const PTZ_PULSE_MS = 600;
 const SNAPSHOT_TIMEOUT_MS = 25_000;
 /** A snapshot from a Tapo sub-stream is 30–80 kB; refuse anything near Firestore's 1 MiB document limit. */
 export const SNAPSHOT_MAX_BYTES = 600_000;
+
+const WEBRTC_TIMEOUT_MS = 15_000;
+/** A browser's offer with its candidates is 3–6 kB. Anything far beyond that isn't one. */
+export const SDP_MAX_BYTES = 20_000;
+
+export interface RtcOffer { sdp: string; session: string }
+
+/**
+ * The offer in a relayed `webrtc` command: `{code: 'webrtc', value: {sdp, session}}`.
+ * `session` is the app's own random id, echoed with the answer so the app knows
+ * the answer is for the offer it just made. Null unless it looks like one.
+ */
+export function parseRtcOffer(commands: MediaCommand[]): RtcOffer | null {
+  const value = commands.find(c => c?.code === 'webrtc')?.value as { sdp?: unknown; session?: unknown } | undefined;
+  if (!value || typeof value !== 'object') return null;
+  const { sdp, session } = value;
+  if (typeof session !== 'string' || !/^[A-Za-z0-9]{8,40}$/.test(session)) return null;
+  if (typeof sdp !== 'string' || sdp.length > SDP_MAX_BYTES) return null;
+  if (!sdp.startsWith('v=0') || !/^m=video /m.test(sdp)) return null;
+  return { sdp, session };
+}
 
 /** The go2rtc stream names for a camera (deploy/go2rtc-config.js writes the same). */
 export const streamName = (id: string, sd = false) => `cam_${id}${sd ? '_sd' : ''}`;
@@ -90,6 +114,36 @@ export function createCamera(config: CameraConfig, go2rtcLocal: string | null) {
     }
   }
 
+  /**
+   * go2rtc's answer to a browser's WebRTC offer for the sub-stream. go2rtc puts
+   * all its candidates in the answer, so one round trip is the whole handshake.
+   */
+  async function webrtc(offerSdp: string): Promise<string> {
+    if (!go2rtcLocal) throw new Error('go2rtc is not set up (GO2RTC_URL)');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), WEBRTC_TIMEOUT_MS);
+    try {
+      const resp = await fetch(`${go2rtcLocal}/api/webrtc?src=${encodeURIComponent(streamName(config.id, true))}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'offer', sdp: offerSdp }),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        const why = (await resp.text().catch(() => '')).trim().slice(0, 200);
+        throw new Error(`go2rtc answered ${resp.status}${why ? `: ${why}` : ''}`);
+      }
+      const answer = (await resp.json()) as { type?: string; sdp?: string };
+      if (answer.type !== 'answer' || typeof answer.sdp !== 'string' || !answer.sdp.startsWith('v=0')) {
+        throw new Error('go2rtc did not return an answer');
+      }
+      if (answer.sdp.length > SDP_MAX_BYTES) throw new Error(`answer too large (${answer.sdp.length} bytes)`);
+      return answer.sdp;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function command(commands: MediaCommand[]) {
     const moves = parsePtz(commands);
     if (moves.length === 0) throw new Error('no camera command understood');
@@ -97,7 +151,7 @@ export function createCamera(config: CameraConfig, go2rtcLocal: string | null) {
     for (const dir of moves.slice(0, 2)) await move(dir);
   }
 
-  return { id: base.id, read, command, snapshot, close: () => {}, current: () => last };
+  return { id: base.id, read, command, snapshot, webrtc, close: () => {}, current: () => last };
 }
 
 export type Camera = ReturnType<typeof createCamera>;

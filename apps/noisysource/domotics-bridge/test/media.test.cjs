@@ -12,9 +12,9 @@ const { parseMediaConfig } = require('../lib/media/config.js');
 const { parseTvCommands, readVolume, readInputs, readApps, readPower } = require('../lib/media/lgtv-logic.js');
 const { parseRoombaCommands, commandPayload, mergeReported, readRoomba, isComplete } = require('../lib/media/roomba-logic.js');
 const { usernameToken, envelope, continuousMoveBody, stopBody, firstProfileToken, faultReason } = require('../lib/media/onvif.js');
-const { parsePtz, streamName } = require('../lib/media/tapo.js');
+const { parsePtz, streamName, parseRtcOffer, SDP_MAX_BYTES } = require('../lib/media/tapo.js');
 const { isMediaId } = require('../lib/media/types.js');
-const { createMedia, snapshotDoc } = require('../lib/media/index.js');
+const { createMedia, snapshotDoc, rtcDoc } = require('../lib/media/index.js');
 const { startHttp } = require('../lib/http.js');
 
 const tests = [];
@@ -171,11 +171,93 @@ test('snapshots and the relay: caps hold, state is published to its own document
   go2rtc.close();
 });
 
+// ── Live view: the WebRTC handshake through the relay ───────────────────────
+const OFFER = 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=recvonly\r\n';
+const ANSWER = 'v=0\r\no=- 3 4 IN IP4 0.0.0.0\r\ns=go2rtc\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\n';
+const offerCmd = (session, sdp = OFFER) => [{ code: 'webrtc', value: { sdp, session } }];
+
+test('a WebRTC offer is only what a browser would send', () => {
+  assert.deepEqual(parseRtcOffer(offerCmd('abcd1234')), { sdp: OFFER, session: 'abcd1234' });
+  assert.equal(parseRtcOffer([{ code: 'ptz', value: 'left' }]), null);
+  assert.equal(parseRtcOffer([{ code: 'webrtc', value: true }]), null);
+  assert.equal(parseRtcOffer(offerCmd('short')), null, 'session too short');
+  assert.equal(parseRtcOffer(offerCmd('../../etc/passwd')), null, 'session is letters and digits only');
+  assert.equal(parseRtcOffer(offerCmd('abcd1234', 'hello')), null, 'not SDP');
+  assert.equal(parseRtcOffer(offerCmd('abcd1234', 'v=0\r\nm=audio 9 RTP/AVP 0\r\n')), null, 'no video');
+  assert.equal(parseRtcOffer(offerCmd('abcd1234', OFFER + 'a=x:' + 'y'.repeat(SDP_MAX_BYTES) + '\r\n')), null, 'too large');
+});
+
+test('live view through the relay: go2rtc answers, the answer and the refusals reach the app', async () => {
+  const asked = [];
+  let fail = false;
+  const go2rtc = createServer((req, res) => {
+    if (req.url.startsWith('/api/streams')) { res.end(JSON.stringify({ cam_entrada_sd: {} })); return; }
+    if (req.method === 'POST' && req.url.startsWith('/api/webrtc?src=')) {
+      const chunks = [];
+      req.on('data', c => chunks.push(c));
+      req.on('end', () => {
+        asked.push({ url: req.url, type: req.headers['content-type'], body: JSON.parse(Buffer.concat(chunks).toString()) });
+        if (fail) { res.statusCode = 500; res.end('dial tcp 127.0.0.1:554: connection refused'); return; }
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ type: 'answer', sdp: ANSWER }));
+      });
+      return;
+    }
+    res.statusCode = 404; res.end();
+  });
+  const port = await listen(go2rtc);
+  const dir = mkdtempSync(join(tmpdir(), 'media-'));
+  writeFileSync(join(dir, 'media-cache.json'), JSON.stringify({
+    cameras: [
+      { id: 'entrada', name: 'Entrada', ip: '127.0.0.1', username: 'cam', password: 'pw' },
+      { id: 'quintal', name: 'Quintal', ip: '127.0.0.1', username: 'cam', password: 'pw' },
+    ],
+  }));
+  const writes = [];
+  const db = { getDoc: async () => { throw new Error('offline'); }, setDoc: async (p, d) => { writes.push([p, d]); } };
+  const media = createMedia({ db, relay: true, dir, go2rtcLocal: `http://127.0.0.1:${port}`, liveBase: null });
+  await media.start();
+  assert.equal(media.state().rtc, true, 'the app is told this bridge answers offers');
+  const last = () => writes.filter(([p]) => p.startsWith('domotics_state/rtc_')).at(-1);
+
+  await media.relayRtc('cam:entrada', offerCmd('sessionA1'));
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, '/api/webrtc?src=cam_entrada_sd', 'the sub-stream, which the Pi can carry');
+  assert.equal(asked[0].type, 'application/json');
+  assert.deepEqual(asked[0].body, { type: 'offer', sdp: OFFER });
+  assert.equal(last()[0], rtcDoc('entrada'));
+  assert.equal(last()[1].session, 'sessionA1');
+  assert.equal(last()[1].answer, ANSWER);
+  assert.ok(last()[1].at instanceof Date);
+
+  // A second press straight away: refused, in the document the app is reading, and go2rtc isn't asked.
+  await media.relayRtc('cam:entrada', offerCmd('sessionB2'));
+  assert.equal(asked.length, 1);
+  assert.equal(last()[1].session, 'sessionB2');
+  assert.match(last()[1].error, /every 5 seconds/);
+  assert.equal(last()[1].answer, undefined);
+
+  // go2rtc can't reach the camera: its reason reaches the app, nothing is thrown onto the command.
+  fail = true;
+  await media.relayRtc('cam:quintal', offerCmd('sessionC3'));
+  assert.equal(last()[0], rtcDoc('quintal'));
+  assert.match(last()[1].error, /go2rtc answered 500: dial tcp/);
+
+  await assert.rejects(media.relayRtc('cam:entrada', [{ code: 'webrtc', value: { sdp: 'junk', session: 'sessionD4' } }]), /not a WebRTC offer/);
+  await assert.rejects(media.relayRtc('cam:nope', offerCmd('sessionE5')), /unknown camera/);
+  assert.ok(!JSON.stringify(writes).includes('pw'), 'no password in anything written');
+  go2rtc.close();
+
+  const off = createMedia({ db, relay: true, dir, go2rtcLocal: null, liveBase: null });
+  assert.equal(off.state().rtc, false, 'no go2rtc, no live view offered');
+  assert.equal(createMedia({ db, relay: false, dir, go2rtcLocal: 'http://127.0.0.1:1', liveBase: null }).state().rtc, false);
+});
+
 test('HTTP: /media, snapshots, and media ids routed away from the Tuya path', async () => {
   const tuyaCalls = [];
   const mediaCalls = [];
   const fakeMedia = {
-    state: () => ({ tvs: [], roombas: [], cameras: [], liveBase: null, updatedAt: 1 }),
+    state: () => ({ tvs: [], roombas: [], cameras: [], liveBase: null, rtc: false, updatedAt: 1 }),
     watch: () => mediaCalls.push('watch'),
     command: async (id, cmds) => { mediaCalls.push(`${id}:${cmds[0].code}`); },
     snapshot: async id => { if (id !== 'cam:entrada') throw new Error('unknown camera'); return JPEG; },
