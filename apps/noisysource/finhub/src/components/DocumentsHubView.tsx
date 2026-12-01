@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { monthLabel } from '../utils/contractVersions';
+import { contractInBook, facilityInBook, subscriptionInBook, type InBook } from '../utils/alreadyInBook';
 import { deleteHandover, newId as newClientContractId, saveContract, saveDayOff, saveHandover, saveTrip, useClientContracts } from '../lib/clientContracts';
 import { daysWorkedPlan } from '../utils/clientContracts';
 import { calendarPlanOf } from '../utils/financialCalendar';
@@ -104,6 +105,16 @@ const hasCalendarPlans = (imp: AtlasImport): boolean => imp.daysOff.length > 0 |
 const hasDrafts = (imp: AtlasImport): boolean =>
   imp.statements.length + imp.payslips.length + imp.contracts.length + imp.subscriptions.length + imp.facilities.length > 0;
 
+/** "Already in FinHub" on a proposed item the book has (1/12), with what differs if anything. */
+function InBookBadge({ found }: { found: InBook | undefined }) {
+  if (!found) return null;
+  return found.state === 'same' ? (
+    <p className="text-[11px] text-amber-300 mt-0.5">Already in FinHub ({found.what}), same terms: unticked, nothing to add.</p>
+  ) : (
+    <p className="text-[11px] text-sky-300 mt-0.5">Already in FinHub ({found.what}): adding it updates it. Differs: {found.differences.join(', ')}.</p>
+  );
+}
+
 export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
   const { workspaceToken, hasWorkspaceAccess, connectingWorkspace, connectGoogleWorkspace, clearWorkspaceToken } =
     useAuth();
@@ -125,6 +136,8 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
     addAccount,
     addCreditFacility,
     creditFacilities,
+    employmentContracts,
+    recurringExpenses,
     transactions,
     pushToast,
   } = useTreasury();
@@ -907,6 +920,9 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
   const openAtlasImport = (imp: AtlasImport) => {
     const entity = entityForHint(imp.entityHint, entities);
     if (entity) setGenEntityId(entity.id);
+    // What's already in the book with the same terms starts unticked (1/12).
+    const eid = entity?.id ?? '';
+    const fresh = (x: InBook | undefined) => x?.state !== 'same';
     setGenStatements(
       imp.statements.map((st) => ({
         ...st,
@@ -915,9 +931,9 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
       }))
     );
     setGenPayslips(imp.payslips.map((p) => ({ ...p, selected: true })));
-    setGenContracts(imp.contracts.map((c) => ({ ...c, selected: true })));
-    setGenSubscriptions(imp.subscriptions.map((x) => ({ ...x, selected: true })));
-    setGenFacilities(imp.facilities.map((f) => ({ ...f, selected: true })));
+    setGenContracts(imp.contracts.map((c) => ({ ...c, selected: fresh(contractInBook(c, employmentContracts, eid)) })));
+    setGenSubscriptions(imp.subscriptions.map((x) => ({ ...x, selected: fresh(subscriptionInBook(x, recurringExpenses, eid)) })));
+    setGenFacilities(imp.facilities.map((f) => ({ ...f, selected: fresh(facilityInBook(f, creditFacilities, eid)) })));
     setGenWorkbenchTab(
       imp.contracts.length > 0 ? 'contracts' : imp.payslips.length > 0 ? 'payslips' : imp.subscriptions.length > 0 ? 'subscriptions' : 'expenses'
     );
@@ -2471,6 +2487,7 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
                                     .join(' · ')}
                                 </p>
                               )}
+                              <InBookBadge found={contractInBook(c, employmentContracts, resolvedGenEntityId)} />
                               {c.notes && <p className="text-[11px] text-slate-500 mt-0.5 max-w-md">{c.notes}</p>}
                             </td>
                             <td className="py-2.5 px-3 font-mono text-slate-300">{c.paySchedule}</td>
@@ -2592,6 +2609,7 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
                             <td className="py-2.5 px-3">
                               <p className="font-medium text-slate-100">{s.name}</p>
                               <p className="text-[11px] text-slate-400">{s.vendor}</p>
+                              <InBookBadge found={subscriptionInBook(s, recurringExpenses, resolvedGenEntityId)} />
                             </td>
                             <td className="py-2.5 px-3 text-slate-300">{s.category}</td>
                             <td className="py-2.5 px-3 font-mono text-slate-300">
@@ -2646,7 +2664,10 @@ export function DocumentsHubView({ initialTabNonce }: DocumentsHubViewProps) {
                                 className="rounded border-slate-600 bg-[#1E293B] text-blue-600"
                               />
                             </td>
-                            <td className="py-2.5 px-3 font-medium text-slate-100">{f.name}</td>
+                            <td className="py-2.5 px-3 font-medium text-slate-100">
+                              {f.name}
+                              <InBookBadge found={facilityInBook(f, creditFacilities, resolvedGenEntityId)} />
+                            </td>
                             <td className="py-2.5 px-3 text-slate-300">{f.lender}</td>
                             <td className="py-2.5 px-3 font-mono text-slate-300">{f.facilityType}</td>
                             <td className="py-2.5 px-3 text-right font-mono tabular-nums text-amber-300">

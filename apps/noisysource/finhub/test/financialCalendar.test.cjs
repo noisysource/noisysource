@@ -72,3 +72,31 @@ console.log('ok  financial calendar: days off as spans, trips and per diem, clie
   assert.equal(months[1].closing, 150);
   console.log('ok  calendar: month cards (in, out, by kind, closing balance) and the breakdown of summed tax and meal lines');
 }
+
+{
+  // 1/12: January's Malt, due 11/01, paid on 30/12; MEO paid on time; an unrelated payment of the same size stays a bank movement.
+  const { financialCalendar: fc } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+  const subscriptions = [
+    { id: 'malt', entityId: 'ns', name: 'Malt', amount: 20, frequency: 'monthly', billingDay: 11, billingMonth: 1 },
+    { id: 'meo', entityId: 'ns', name: 'MEO', amount: 124.08, frequency: 'monthly', billingDay: 9, billingMonth: 1 },
+  ];
+  const transactions = [
+    { id: 't1', entityId: 'ns', date: '2025-12-11', amount: 20, type: 'expense', description: 'DD MALT COMMUNITY' },
+    { id: 't2', entityId: 'ns', date: '2025-12-30', amount: 20, type: 'expense', description: 'DD MALT COMMUNITY' },
+    { id: 't3', entityId: 'ns', date: '2026-01-09', amount: 124.08, type: 'expense', description: 'DD MEO, SA' },
+    { id: 't4', entityId: 'ns', date: '2026-01-20', amount: 20, type: 'expense', description: 'COMPRA LIVRARIA' },
+    { id: 't5', entityId: 'ns', date: '2026-01-31', amount: 1, type: 'expense', description: 'COMISSAO' },
+  ];
+  const jan = fc({ from: '2026-01-01', to: '2026-01-31', today: '2026-02-15', subscriptions, transactions });
+  assert.equal(jan.find((i) => i.key === 'sub:malt:2026-01'), undefined, "January's Malt shows in December, where it was paid");
+  assert.ok(!jan.some((i) => i.missing), 'nothing missing in January');
+  assert.ok(jan.some((i) => i.key === 'tx:t4'), 'the bookshop stays a bank movement');
+  assert.equal(jan.find((i) => i.key === 'sub:meo:2026-01').actual.transactionId, 't3');
+  const dec = fc({ from: '2025-12-01', to: '2025-12-31', today: '2026-02-15', subscriptions, transactions });
+  const early = dec.find((i) => i.key === 'sub:malt:2026-01');
+  assert.equal(early.date, '2025-12-30');
+  assert.equal(early.dueDate, '2026-01-11');
+  assert.equal(dec.find((i) => i.key === 'sub:malt:2025-12').actual.transactionId, 't1');
+  assert.ok(!dec.some((i) => i.key.startsWith('tx:')), 'every December movement is explained');
+  console.log('ok  calendar: a payment made weeks early or late finds its item, and shows when it was paid');
+}

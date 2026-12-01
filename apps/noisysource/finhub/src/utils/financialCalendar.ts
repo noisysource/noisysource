@@ -65,6 +65,8 @@ export interface CalendarItem {
   entityId?: string;
   /** With withBalance: the balance after this movement. */
   balance?: number;
+  /** When it was due, if the bank paid it on another day (1/12): `date` is the day it was paid. */
+  dueDate?: string;
   /** The real bank movement it turned out to be (once the statements are in): its date and amount win. */
   actual?: { transactionId: string; date: string; amount: number; description: string; link: string };
   /** What a summed line is made of (one payment the bank makes for several people): shown when it's opened. */
@@ -150,7 +152,13 @@ export const financialCalendar = (input: {
   readonly subscriptions?: readonly { id: string; entityId?: string; paidByEntityId?: string; active?: boolean; name: string; amount: number; frequency: string; billingDay: number; billingMonth: number; status?: string }[];
   readonly loans?: readonly { id: string; entityId?: string; name: string; monthlyPayment: number; dueDay: number; maturityDate: string; status?: string }[];
 }): CalendarItem[] => {
-  const { from, to } = input;
+  // With statements, the items around the view are worked out too (6 weeks either side): a payment
+  // the bank made early or late (January's Malt, paid on 30 December) still finds its item, and
+  // shows in the month it was really paid (1/12).
+  const shift = input.transactions?.length ? SHIFT_DAYS : 0;
+  const view = { from: input.from, to: input.to };
+  const from = addDays(view.from, -shift);
+  const to = addDays(view.to, shift);
   const inRange = (i: CalendarItem) => (i.endDate ?? i.date) >= from && i.date <= to;
   const items: CalendarItem[] = [...dayOffSpans(input.daysOff ?? [])];
 
@@ -243,7 +251,18 @@ export const financialCalendar = (input: {
   const sorted = items.filter(inRange).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
   if (!input.transactions?.length) return sorted.map(expected);
   // The real dates can reorder them.
-  return withActuals(sorted, input.transactions, { from, to, accounts: input.accounts }).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+  const inView = (i: CalendarItem) => (i.endDate ?? i.date) >= view.from && i.date <= view.to;
+  return withActuals(sorted, input.transactions, { ...view, accounts: input.accounts }).filter(inView).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+};
+
+/** How far from its due date a payment can still be matched to its item, when the names agree. */
+export const SHIFT_DAYS = 45;
+
+const words = (s: string) => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^\d+$/.test(w)));
+/** The item and the movement name the same thing: a shared word ("Malt" and "DD MALT COMMUNITY"). */
+const sameName = (title: string, description: string) => {
+  const d = words(description);
+  return [...words(title)].some((w) => d.has(w));
 };
 
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
@@ -256,7 +275,9 @@ const expected = (i: CalendarItem): CalendarItem => (typeof i.amount === 'number
  * bank is the truth; after it, the projection:
  * - each expected money item finds its bank movement (the same company, money the same way, the
  *   amount within 3% or €1, the date within 7 days; the closest) and shows that one's date and
- *   amount; each movement is used once;
+ *   amount; each movement is used once. Then, for those still unmatched, up to SHIFT_DAYS away
+ *   when the names share a word or the amount is exact (paid early or late; `dueDate` keeps when
+ *   it was due);
  * - an expected item the statements should have shown and don't is `missing` (out of the balance);
  * - every movement nothing expected is shown as itself (kind `bank`), so the month adds up to the
  *   statement.
@@ -280,16 +301,44 @@ export const withActuals = (
     if (t.date > coveredAll) coveredAll = t.date;
   }
   const taken = new Set<string>();
-  const matched = items.map((i) => {
-    if (typeof i.amount !== 'number' || i.plan) return i;
-    const want = i.amount;
-    const near = txs
-      .filter((t) => !taken.has(t.id) && (!i.entityId || entityOf(t) === i.entityId) && Math.sign(signed(t)) === Math.sign(want) && Math.abs(signed(t) - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= 7)
+  const money = (i: CalendarItem) => typeof i.amount === 'number' && !i.plan;
+  const candidates = (i: CalendarItem, days: number, also: (t: LedgerTransaction) => boolean) => {
+    const want = i.amount ?? 0;
+    return txs
+      .filter((t) => !taken.has(t.id) && (!i.entityId || entityOf(t) === i.entityId) && Math.sign(signed(t)) === Math.sign(want) && Math.abs(signed(t) - want) <= Math.max(1, Math.abs(want) * 0.03) && daysApart(t.date, i.date) <= days && also(t))
       .sort((a, b) => Math.abs(signed(a) - want) - Math.abs(signed(b) - want) || daysApart(a.date, i.date) - daysApart(b.date, i.date))[0];
+  };
+  // First the payments within a week of their date; then, for what's left, one up to six weeks
+  // away, when it names the same thing or is the exact amount (1/12: paid early or late).
+  const found = new Map<string, LedgerTransaction>();
+  for (const i of items) {
+    if (!money(i)) continue;
+    const t = candidates(i, 7, () => true);
+    if (t) {
+      taken.add(t.id);
+      found.set(i.key, t);
+    }
+  }
+  // The name first. An exact amount alone counts only with cents (taxes: "COBRANCA TSU" for
+  // "Social Security"): another round €20 payment isn't Malt.
+  const byName = (i: CalendarItem) => (x: LedgerTransaction) => sameName(i.title, x.description || '');
+  const exact = (i: CalendarItem) => (x: LedgerTransaction) => !Number.isInteger(i.amount ?? 0) && Math.abs(signed(x) - (i.amount ?? 0)) < 0.005;
+  for (const test of [byName, exact]) {
+    for (const i of [...items].sort((a, b) => a.date.localeCompare(b.date))) {
+      if (!money(i) || found.has(i.key)) continue;
+      const t = candidates(i, SHIFT_DAYS, test(i));
+      if (t) {
+        taken.add(t.id);
+        found.set(i.key, t);
+      }
+    }
+  }
+  const matched = items.map((i) => {
+    if (!money(i)) return i;
+    const near = found.get(i.key);
     if (near) {
-      taken.add(near.id);
       const amount = signed(near);
-      return { ...i, date: near.date, amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount, description: near.description, link: near.driveWebViewLink ?? '' } };
+      return { ...i, date: near.date, ...(near.date !== i.date ? { dueDate: i.date } : {}), amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount, description: near.description, link: near.driveWebViewLink ?? '' } };
     }
     const until = i.entityId ? covered.get(i.entityId) : coveredAll;
     return until && i.date <= until ? { ...expected(i), missing: true } : expected(i);
