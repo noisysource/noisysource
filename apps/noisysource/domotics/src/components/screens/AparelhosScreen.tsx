@@ -4,6 +4,7 @@ import {
   announceMediaWatching, fetchMediaState, lanSnapshotUrl, liveUrl, relaySnapshot, sendMediaCommand,
   type MediaSource,
 } from '../../lib/media';
+import { liveViewSupported, openLiveView } from '../../lib/liveView';
 import TvCard from '../media/TvCard';
 import RoombaCard from '../media/RoombaCard';
 import CameraCard from '../media/CameraCard';
@@ -127,6 +128,8 @@ export default function AparelhosScreen({ demo, notify }: Props) {
                     key={cam.id}
                     camera={cam}
                     live={liveUrl(state, cam.id)}
+                    openLive={!demo && source === 'relay' && state.rtc === true && liveViewSupported()
+                      ? aborted => openLiveView(cam.id, aborted) : null}
                     autoSnapshot={source === 'direct'}
                     snapshot={() => snapshot(cam.id)}
                     busy={busy === cam.id}

@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Video } from 'lucide-react';
 import type { CameraState } from '../../data/mediaData';
+import type { LiveView } from '../../lib/liveView';
 import { Btn, CardHeader, card } from './parts';
 
 interface Props {
   camera: CameraState;
   /** go2rtc's player for this camera, when the browser can reach it (LAN, http). */
   live: string | null;
+  /**
+   * Live video over WebRTC, for the hosted app (lib/liveView.ts). Null when the
+   * bridge can't answer or the page already has `live`. `aborted` lets the card
+   * give up while the handshake is still on its way.
+   */
+  openLive: ((aborted: () => boolean) => Promise<LiveView>) | null;
   /** Fetches a fresh JPEG and returns something an <img> can show. */
   snapshot: () => Promise<string>;
   /** Away from home each snapshot is a relayed write; don't take one until asked. */
@@ -15,11 +22,65 @@ interface Props {
   busy: boolean;
 }
 
-export default function CameraCard({ camera, live, snapshot, autoSnapshot, send, busy }: Props) {
+/** A forgotten tab must not keep the Pi streaming all night. */
+const LIVE_MAX_MS = 10 * 60_000;
+
+export default function CameraCard({ camera, live, openLive, snapshot, autoSnapshot, send, busy }: Props) {
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
+  const [rtc, setRtc] = useState<'off' | 'connecting' | 'on'>('off');
+  const video = useRef<HTMLVideoElement>(null);
+  const view = useRef<LiveView | null>(null);
+  /** Bumped on every start and stop, so a handshake that finishes late knows it was abandoned. */
+  const attempt = useRef(0);
+
+  function stopRtc(message?: string) {
+    attempt.current++;
+    view.current?.close();
+    view.current = null;
+    if (video.current) video.current.srcObject = null;
+    setRtc('off');
+    if (message) setError(message);
+  }
+
+  async function startRtc() {
+    if (!openLive) return;
+    const mine = ++attempt.current;
+    setError(null);
+    setRtc('connecting');
+    try {
+      const v = await openLive(() => attempt.current !== mine);
+      if (attempt.current !== mine) { v.close(); return; }
+      view.current = v;
+      v.onEnded(() => { if (attempt.current === mine) stopRtc('O vídeo parou. Carregue em Ao vivo para retomar.'); });
+      setRtc('on');
+    } catch (err) {
+      if (attempt.current !== mine) return;
+      setRtc('off');
+      setError((err as Error).message || 'Sem vídeo.');
+    }
+  }
+
+  // The <video> only exists once `rtc` is 'on'; hand it the stream then.
+  useEffect(() => {
+    if (rtc !== 'on' || !video.current || !view.current) return;
+    video.current.srcObject = view.current.stream;
+    void video.current.play().catch(() => { /* autoplay refused: the controls are there */ });
+    const timer = setTimeout(() => stopRtc('Vídeo parado ao fim de 10 minutos. Carregue em Ao vivo para retomar.'), LIVE_MAX_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rtc]);
+
+  // Leaving the screen, or putting the app in the background, ends the video.
+  useEffect(() => {
+    const onHidden = () => { if (document.hidden && rtc !== 'off') stopRtc(); };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => document.removeEventListener('visibilitychange', onHidden);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rtc]);
+  useEffect(() => () => { attempt.current++; view.current?.close(); view.current = null; }, []);
 
   async function take() {
     setLoading(true);
@@ -46,6 +107,8 @@ export default function CameraCard({ camera, live, snapshot, autoSnapshot, send,
       <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center">
         {watching && live ? (
           <iframe title={`${camera.name} ao vivo`} src={live} className="w-full h-full border-0" allow="autoplay; fullscreen" />
+        ) : rtc === 'on' ? (
+          <video ref={video} className="w-full h-full object-contain bg-black" autoPlay muted playsInline controls />
         ) : image ? (
           <img src={image} alt={camera.name} className="w-full h-full object-cover" />
         ) : (
@@ -57,6 +120,11 @@ export default function CameraCard({ camera, live, snapshot, autoSnapshot, send,
           </span>
         )}
         {loading && image && <span className="absolute top-2 right-2 text-xs bg-zinc-900/80 px-2 py-1 rounded">A atualizar…</span>}
+        {rtc === 'connecting' && (
+          <span className="absolute inset-x-0 bottom-0 text-xs text-zinc-200 bg-zinc-900/85 px-3 py-2 text-center">
+            A ligar o vídeo… pode demorar até 20 segundos.
+          </span>
+        )}
       </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
@@ -65,7 +133,13 @@ export default function CameraCard({ camera, live, snapshot, autoSnapshot, send,
             <Video size={16} /> {watching ? 'Parar' : 'Ao vivo'}
           </Btn>
         )}
-        <Btn wide disabled={loading || !camera.online || !camera.live} onClick={() => { setWatching(false); void take(); }}>
+        {!live && openLive && (
+          <Btn wide active={rtc !== 'off'} disabled={!camera.online || !camera.live}
+            onClick={() => (rtc === 'off' ? void startRtc() : stopRtc())}>
+            <Video size={16} /> {rtc === 'on' ? 'Parar' : rtc === 'connecting' ? 'Cancelar' : 'Ao vivo'}
+          </Btn>
+        )}
+        <Btn wide disabled={loading || !camera.online || !camera.live} onClick={() => { setWatching(false); if (rtc !== 'off') stopRtc(); void take(); }}>
           <RefreshCw size={16} /> Imagem
         </Btn>
         {camera.ptz && (

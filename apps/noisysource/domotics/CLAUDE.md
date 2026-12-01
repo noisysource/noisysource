@@ -48,6 +48,7 @@ Prefixed `domotics_`:
 - `domotics_config/media_devices` — the TV, Roomba and cameras with their passwords; **bridge read only**, written from the Mac by `domotics-bridge/deploy/sync-media-devices.js`
 - `domotics_state/media` — their state, published by the bridge only while someone has Aparelhos open (owner and Atlas read)
 - `domotics_state/snap_<camera>` — a camera's last snapshot (base64 JPEG), written when the owner asks from the hosted app; **owner only, not Atlas**
+- `domotics_state/rtc_<camera>` — the bridge's answer (`{session, answer | error, at}`) to a live-video handshake from the hosted app (`src/lib/liveView.ts`; a `webrtc` command on the camera carries the offer); **owner only, not Atlas**
 - `domotics_commands` — command queue the bridge drains when off-LAN. Media commands use `tv:` / `roomba:` / `cam:` ids and `{watch: true, scope: 'media'}` keeps the media devices being read
 - `domotics_incidents` — heat pump faults and on/off transitions (older records include switches made by the guard), written by the bridge, read by the Reports page and the heating timeline (owner read, bridge create/update, no deletes)
 - `domotics_energy/{yyyy-mm-dd}` — kWh per 15-minute slot (`q00`…), written by the bridge, read by the Energia page (owner read, bridge create/update under date ids, no deletes)
