@@ -2,7 +2,16 @@
 
 > Read this first when you start a session on this app. Update it before you sign off, even mid-task.
 
-**Last updated:** 2026-11-25 (FinHub MCP and setups merged; book wiped to start over; planned: Atlas uses FinHub as truth, trips)
+**Last updated:** 2026-12-02 (calendar: bank vs plan balances, early/late payments, already-in-book flags; all merged to staging, tested by Renato on dev)
+
+## 2026-12-02: calendar balances from the statements alone (merged, #224, #225; tested on dev)
+- **Two balances side by side** (`bankBalances`, `withBankAndPlan` in utils/financialCalendar.ts): *bank* = each statement's opening balance + its lines, end of day, on the day's last row (nothing FinHub expected goes into it); after the last statement it carries on with what's expected. *plan* = the planned amounts as planned (missing ones too), the bank's for unplanned movements, restarting from the bank's balance each month. Amber where they differ.
+- A statement whose lines don't add up to its closing balance shows an amber "don't add up" box with the gap.
+- **Accounts with statements show the bank's balance everywhere** (TreasuryContext `bankAccounts`: newest statement's closing at its last line). The stored `balance` stays for accounts without statements and for the writes. Committing a statement now sets the balance to the newest statement's closing, and an older one (December after January) changes nothing; before, it added the statement's net whatever its date (Noisy Source's stored balance is ~€24.5k for that reason, now unused).
+- **Payments made early or late** (#224): after the ±7 days match, an unmatched item takes a movement up to 45 days away sharing a word with its name, or with the exact amount in cents; it shows in the month paid, "due 11/01, paid early". Matched items keep `expected` ("planned €X" when different).
+- **Atlas imports flag what's already in the book** (`utils/alreadyInBook.ts`): same terms → unticked, "Already in FinHub"; other terms → what differs. Atlas #433 leaves them out before proposing.
+- Verified 2/12: Noisy Source January runs €16,041.65 → €1,107.46, matching the BPI statement.
+- Next: Atlas is importing the whole year (payslips, statements); after that, check each month for the "don't add up" box and the plan/bank gaps; the €345 AT payment on 7/01 (ref 164 835 449 536 739) is unidentified.
 
 ## 2026-11-30: the bank is the truth up to the last statement
 - `withActuals` (utils/financialCalendar.ts): per company, up to its last bank movement the statements are the truth. An expected item they don't show is `missing` ("not on the bank", struck through, out of the totals and the balance); every movement nothing expected shows as itself (kind `bank`, "Other bank movements"). After the last statement: projected. A movement with no company takes its account's.
