@@ -120,7 +120,7 @@ export default function DeleteFamilyModal({ group, allChildren, onDeleted, onClo
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{title}</h3>
+      <h3 className="text-sm font-semibold text-gray-500 mb-1">{title}</h3>
       <div className="divide-y divide-gray-50">{children}</div>
     </div>
   );

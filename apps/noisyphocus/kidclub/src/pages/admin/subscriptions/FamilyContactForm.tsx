@@ -161,7 +161,7 @@ export default function FamilyContactForm({ group, onSaved, onCancel }: {
   const fieldCls = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300';
 
   return (
-    <div className="bg-white rounded-lg border border-blue-200 p-4 space-y-3">
+    <div className="bg-white rounded-2xl border border-blue-200 p-4 space-y-3">
       <p className="text-sm font-semibold text-gray-700">Dados da família</p>
       {!group.familyId && (
         <p className="text-xs text-amber-600">
@@ -225,7 +225,7 @@ export default function FamilyContactForm({ group, onSaved, onCancel }: {
       )}
       <div className="flex gap-2">
         <button onClick={submit} disabled={saving || !!nifError}
-          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-60 font-medium">
+          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-full hover:bg-blue-700 disabled:opacity-60 font-bold">
           {saving ? 'A guardar…' : 'Guardar'}
         </button>
         <button onClick={onCancel} className="text-sm px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200">Cancelar</button>

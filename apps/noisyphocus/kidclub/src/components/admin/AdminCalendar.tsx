@@ -244,7 +244,7 @@ export default function AdminCalendar() {
         {/* Header */}
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide">{format(date, 'EEEE', { locale: undefined })}</p>
+            <p className="text-sm text-gray-500">{date.toLocaleDateString('pt-PT', { weekday: 'long' })}</p>
             <p className="font-bold text-lg text-gray-800">{format(date, 'dd/MM/yyyy')}</p>
           </div>
           <button onClick={() => setSelectedDay(null)} className="text-gray-300 hover:text-gray-500">
@@ -313,7 +313,7 @@ export default function AdminCalendar() {
                             <span className="text-xs text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded">⏳ Pendente</span>
                             <button
                               onClick={() => approveSubscription('transport', e.booking?.subscriptionId)}
-                              className="text-xs bg-green-600 text-white px-2 py-0.5 rounded hover:bg-green-700"
+                              className="text-xs bg-green-600 text-white px-2 py-0.5 rounded-full hover:bg-green-700 font-bold"
                             >
                               Aprovar
                             </button>
@@ -352,7 +352,7 @@ export default function AdminCalendar() {
                             <span className="text-xs text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded">⏳ Pendente</span>
                             <button
                               onClick={() => approveSubscription('study', e.booking?.subscriptionId)}
-                              className="text-xs bg-green-600 text-white px-2 py-0.5 rounded hover:bg-green-700"
+                              className="text-xs bg-green-600 text-white px-2 py-0.5 rounded-full hover:bg-green-700 font-bold"
                             >
                               Aprovar
                             </button>
@@ -431,7 +431,7 @@ export default function AdminCalendar() {
           <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="p-2 rounded-full hover:bg-gray-100">
             <ChevronLeft className="w-5 h-5 text-gray-600" />
           </button>
-          <h2 className="text-xl font-bold text-gray-800">{format(currentMonth, 'MMMM yyyy')}</h2>
+          <h2 className="text-xl text-gray-800 first-letter:uppercase">{currentMonth.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' })}</h2>
           <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="p-2 rounded-full hover:bg-gray-100">
             <ChevronRight className="w-5 h-5 text-gray-600" />
           </button>
@@ -494,7 +494,7 @@ export default function AdminCalendar() {
           </div>
           <button
             onClick={handleGenerateEvents}
-            className="text-xs px-3 py-1.5 bg-gray-700 text-white rounded-lg hover:bg-gray-800"
+            className="text-xs px-3 py-1.5 bg-gray-700 text-white rounded-full hover:bg-blue-800"
           >
             Gerar financeiro
           </button>

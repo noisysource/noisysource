@@ -276,7 +276,7 @@ export default function ManualEnrollForm({ transportConfig, studyConfig, discoun
           {checkingMatches ? 'A verificar…' : 'Verificar criança existente'}
         </button>
       ) : matches.length > 0 && (
-        <div className="bg-white border border-indigo-200 rounded-lg p-3 space-y-2">
+        <div className="bg-white border border-indigo-200 rounded-2xl p-3 space-y-2">
           <p className="text-xs font-semibold text-indigo-900">
             Encontrámos {matches.length === 1 ? 'uma criança que pode ser a mesma' : `${matches.length} crianças que podem ser a mesma`}:
           </p>
@@ -304,7 +304,7 @@ export default function ManualEnrollForm({ transportConfig, studyConfig, discoun
 
       <div className="flex gap-2 pt-1">
         <button onClick={submit} disabled={!isValid || !selectedChildId || saving}
-          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-60 font-medium">
+          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-full hover:bg-blue-700 disabled:opacity-60 font-bold">
           {saving ? 'A guardar…' : 'Guardar inscrição'}
         </button>
         <button onClick={onCancel} className="text-sm px-4 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-600">

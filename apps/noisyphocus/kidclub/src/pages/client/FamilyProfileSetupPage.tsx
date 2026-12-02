@@ -113,7 +113,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Contact */}
           <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Contacto</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Contacto</h2>
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nome completo *</label>
@@ -143,7 +143,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
 
           {/* Billing */}
           <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Faturação</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Faturação</h2>
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">NIF{form.nifOptOut ? '' : ' *'}</label>
@@ -205,7 +205,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
 
           {/* Payment method */}
           <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Método de pagamento preferido</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Método de pagamento preferido</h2>
             <div className="grid grid-cols-2 gap-3">
               <label className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors ${form.paymentMethod === 'bank_transfer' ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}>
                 <input
@@ -237,7 +237,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
           <button
             type="submit"
             disabled={saving}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-60 transition-colors"
+            className="w-full bg-blue-600 text-white py-3 rounded-full font-bold hover:bg-blue-700 disabled:opacity-60 transition-colors"
           >
             {saving ? 'A guardar...' : 'Concluir configuração'}
           </button>

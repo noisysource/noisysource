@@ -32,7 +32,7 @@ export default function NewEmployeePage({ setHrSection }: { setHrSection: (secti
     e.preventDefault();
 
     if (!selectedUserId) {
-      alert('Please select a user.');
+      alert('Escolha um utilizador.');
       return;
     }
 
@@ -55,16 +55,16 @@ export default function NewEmployeePage({ setHrSection }: { setHrSection: (secti
       setHrSection('list');
     } catch (error) {
       console.error("Error creating new employee:", error);
-      alert("Error creating new employee. Please check the console for more details.");
+      alert("Não foi possível criar o colaborador. Tente outra vez.");
     }
   };
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
+    <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Adicionar Novo Funcionário</h1>
         <div>
-          <button onClick={() => setIsCreateUserModalOpen(true)} className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 mr-4">
+          <button onClick={() => setIsCreateUserModalOpen(true)} className="bg-blue-500 text-white px-4 py-2 rounded-full hover:bg-blue-600 mr-4 font-bold">
             Criar Utilizador
           </button>
           <button onClick={() => setHrSection('list')} className="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">
@@ -141,7 +141,7 @@ export default function NewEmployeePage({ setHrSection }: { setHrSection: (secti
         </div>
 
         <div className="flex justify-end">
-          <button type="submit" className="bg-pink-500 text-white px-6 py-3 rounded-lg hover:bg-pink-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-colors">
+          <button type="submit" className="bg-pink-500 text-white px-6 py-3 rounded-full hover:bg-pink-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-colors font-bold">
             Criar Funcionário
           </button>
         </div>

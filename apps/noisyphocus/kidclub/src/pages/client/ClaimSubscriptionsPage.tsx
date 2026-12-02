@@ -294,7 +294,7 @@ export default function ClaimSubscriptionsPage({ onComplete }: { onComplete: () 
           const editableCls = (field: keyof ChildForm) =>
             `w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 ${err(field) ? 'border-red-400' : 'border-gray-300'}`;
           return (
-            <div key={child.key} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div key={child.key} className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
               {/* Sub summary */}
               <div className="bg-blue-50 border-b border-blue-100 px-6 py-4 flex items-center justify-between">
                 <div>
@@ -413,7 +413,7 @@ export default function ClaimSubscriptionsPage({ onComplete }: { onComplete: () 
         <button
           onClick={handleConfirm}
           disabled={submitting}
-          className="w-full py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors"
+          className="w-full py-3 bg-blue-600 text-white font-bold rounded-full hover:bg-blue-700 disabled:opacity-50 transition-colors"
         >
           {submitting ? 'A confirmar…' : 'Confirmar e ligar conta'}
         </button>

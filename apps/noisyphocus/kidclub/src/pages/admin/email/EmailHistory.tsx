@@ -103,7 +103,7 @@ export default function EmailHistory({ onDuplicate }: { onDuplicate: (d: Draft) 
   if (campaigns.length === 0) return <p className="text-gray-400">Ainda não foram enviados emails.</p>;
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
+    <div className="bg-white border border-gray-200 rounded-2xl divide-y divide-gray-100">
       {campaigns.map(c => (
         <div key={c.id}>
           <button onClick={() => setOpen(open === c.id ? null : c.id)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50">

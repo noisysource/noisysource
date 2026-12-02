@@ -44,7 +44,7 @@ export default function ReasonPromptModal({ isOpen, title, message, onConfirm, o
           <button
             onClick={handleConfirm}
             disabled={reasonRequired && !reason.trim()}
-            className="px-4 py-2 rounded bg-pink-500 text-white hover:bg-pink-600 disabled:bg-pink-300"
+            className="px-4 py-2 rounded-full bg-pink-500 text-white hover:bg-pink-600 disabled:bg-pink-300 font-bold"
           >
             Confirmar
           </button>

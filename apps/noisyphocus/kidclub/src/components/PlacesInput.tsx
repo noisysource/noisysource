@@ -100,7 +100,7 @@ export default function PlacesInput({ value, onChange, placeholder, className, r
         autoComplete="off"
       />
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto text-sm">
+        <ul className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-2xl shadow-lg max-h-52 overflow-y-auto text-sm">
           {suggestions.map(s => (
             <li key={s.id}
               className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-gray-700 leading-snug"

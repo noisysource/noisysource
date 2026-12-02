@@ -307,7 +307,7 @@ export default function ClientCampsPage() {
         )}
         <div className="mb-5" />
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link to="/client/payments" className="bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-medium hover:bg-indigo-700">
+          <Link to="/client/payments" className="bg-indigo-600 text-white px-6 py-2.5 rounded-full font-bold hover:bg-indigo-700">
             Ver pagamentos
           </Link>
           <Link to="/client/subscriptions" className="border border-gray-300 text-gray-700 px-6 py-2.5 rounded-xl font-medium hover:bg-gray-50">
@@ -496,7 +496,7 @@ export default function ClientCampsPage() {
           {/* Summary */}
           {effectiveSelectedDays.size > 0 && (
             <div className="rounded-2xl overflow-hidden shadow-sm">
-              <div className="bg-indigo-600 px-5 py-4 text-white">
+              <div className="bg-indigo-600 px-5 py-4 text-white font-bold">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">Resumo da inscrição</span>
                   <span className="text-2xl font-bold">€{totalAmount.toFixed(2)}</span>
@@ -596,7 +596,7 @@ export default function ClientCampsPage() {
             <button
               type="submit"
               disabled={submitting || effectiveSelectedDays.size === 0}
-              className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+              className="w-full bg-indigo-600 text-white py-3.5 rounded-full font-bold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
             >
               {submitting ? 'A processar...' : effectiveSelectedDays.size === 0 ? 'Selecione pelo menos um dia' : seatCount === 0 ? 'Entrar na lista de espera' : `Inscrever — €${totalAmount.toFixed(2)}`}
             </button>

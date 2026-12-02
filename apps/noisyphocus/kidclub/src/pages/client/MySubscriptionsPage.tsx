@@ -151,7 +151,7 @@ export default function MySubscriptionsPage() {
 
       {/* Admin-created transport subscriptions linked by email */}
       {emailSubs.length > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
             <h2 className="font-semibold text-gray-900">Transporte Escolar</h2>
             <p className="text-sm text-gray-500">Inscrições de transporte geridas por {brand.shortName}</p>
@@ -191,15 +191,15 @@ export default function MySubscriptionsPage() {
       )}
 
       {/* Camps section — shown regardless of children */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-        <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+        <div className="px-5 py-4 border-b border-kc-divider flex justify-between items-center gap-3">
           <div>
-            <h2 className="font-semibold text-gray-900">Campos de Férias</h2>
+            <h2 className="text-lg text-kc-ink">Campos de férias</h2>
             <p className="text-sm text-gray-500">Inscrições em campos de férias e atividades</p>
           </div>
           <Link
             to="/client/camps"
-            className="bg-orange-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-orange-700"
+            className="kc-btn-quiet shrink-0 whitespace-nowrap"
           >
             + Inscrever
           </Link>
@@ -245,9 +245,9 @@ export default function MySubscriptionsPage() {
       </div>
 
       {!hasChildren ? (
-        <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
+        <div className="bg-white p-8 rounded-2xl border border-gray-200 text-center">
           <p className="text-gray-500 mb-4">Adicione uma criança primeiro para poder inscrever nos serviços.</p>
-          <Link to="/client/children" className="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
+          <Link to="/client/children" className="inline-block bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 font-bold">
             Gerir crianças
           </Link>
         </div>
@@ -271,20 +271,23 @@ export default function MySubscriptionsPage() {
             ];
 
             return (
-              <div key={child.id} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+              <div key={child.id} className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
                 {/* Child header */}
-                <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-                  <div>
-                    <h2 className="font-semibold text-gray-900">{child.firstName} {child.lastName}</h2>
-                    {child.schoolName && (
-                      <p className="text-sm text-gray-500">{child.schoolName} · {child.schoolYear}</p>
-                    )}
+                <div className="px-5 py-4 border-b border-kc-divider space-y-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="kc-tile bg-kc-sand font-display text-lg font-semibold text-[#6B4A05]" aria-hidden>{child.firstName.charAt(0).toUpperCase()}</span>
+                    <div className="min-w-0">
+                      <h2 className="text-lg text-kc-ink">{child.firstName} {child.lastName}</h2>
+                      {child.schoolName && (
+                        <p className="text-sm text-gray-500">{child.schoolName} · {child.schoolYear}</p>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap justify-end gap-2 ml-3">
+                  <div className="flex flex-wrap gap-2">
                     {hasTransport && (
                       <Link
                         to={`/client/enroll/transport?childId=${child.id}`}
-                        className="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 whitespace-nowrap"
+                        className="kc-btn-quiet min-h-[40px] px-4 py-1.5 whitespace-nowrap"
                       >
                         + Transporte
                       </Link>
@@ -292,9 +295,9 @@ export default function MySubscriptionsPage() {
                     {hasStudyRoom && (
                       <Link
                         to={`/client/enroll/study?childId=${child.id}`}
-                        className="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-blue-700 whitespace-nowrap"
+                        className="kc-btn-quiet min-h-[40px] px-4 py-1.5 whitespace-nowrap"
                       >
-                        + Sala de Estudo
+                        + Sala de estudo
                       </Link>
                     )}
                   </div>

@@ -261,7 +261,7 @@ export default function TransportBoard(props: Props) {
   return (
     <div
       ref={scrollRef}
-      className={`rounded-lg border border-gray-200 bg-white ${fits ? '' : 'overflow-x-auto'}`}
+      className={`rounded-2xl border border-gray-200 bg-white ${fits ? '' : 'overflow-x-auto'}`}
       onClick={e => {
         const id = cardIdAt(e.target);
         if (!id || suppressClick.current || readOnly) return;

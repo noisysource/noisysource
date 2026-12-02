@@ -25,7 +25,7 @@ function EmployeeCard({ employee }: { employee: AppUser }) {
       window.location.href = '/client';
     } catch (error) {
       console.error('Error impersonating user:', error);
-      alert('Failed to impersonate user.');
+      alert('Não foi possível entrar como este utilizador.');
     }
   };
 
@@ -43,7 +43,7 @@ function EmployeeCard({ employee }: { employee: AppUser }) {
           Editar
         </Link>
         <button onClick={handleImpersonate} className="text-blue-600 hover:text-blue-900">
-          Impersonate
+          Entrar como
         </button>
       </div>
     </div>
@@ -74,10 +74,10 @@ export default function EmployeesPage({ setHrSection }: { setHrSection: (section
   }, [employees, searchTerm]);
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
+    <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Recursos Humanos</h1>
-        <button onClick={() => setHrSection('new')} className="bg-pink-500 text-white px-4 py-2 rounded-lg hover:bg-pink-600">
+        <button onClick={() => setHrSection('new')} className="bg-pink-500 text-white px-4 py-2 rounded-full hover:bg-pink-600 font-bold">
           Adicionar Funcionário
         </button>
       </div>

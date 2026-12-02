@@ -201,7 +201,7 @@ export function PublicPartyBookingPage() {
         </div>
 
         {b.status === 'confirmed' && (
-          <div className="bg-white border border-green-200 rounded-xl p-5 space-y-3">
+          <div className="bg-white border border-green-200 rounded-2xl p-5 space-y-3">
             <p className="font-semibold text-gray-800">Sinal de 50%: {fmtEur(b.depositAmount)} <span className="text-xs font-normal text-gray-500">(IVA incluído)</span></p>
 
             {b.depositStatus === 'paid' ? (
@@ -221,7 +221,7 @@ export function PublicPartyBookingPage() {
                 <input type="tel" placeholder="9XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:outline-none" />
                 <button onClick={pay} disabled={paying || phone.replace(/\D/g, '').length < 9}
-                  className="w-full bg-green-600 text-white font-semibold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-50">
+                  className="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700 transition disabled:opacity-50">
                   {paying ? 'A enviar pedido MB WAY...' : `Pagar sinal — ${fmtEur(b.depositAmount)}`}
                 </button>
               </div>

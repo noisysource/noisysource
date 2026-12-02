@@ -40,7 +40,7 @@ const SubscriptionCard = forwardRef<HTMLDivElement, {
 
   return (
     <div ref={ref}
-      className={`bg-white rounded-lg border p-4 transition-colors ${highlighted ? 'border-blue-400 ring-2 ring-blue-200' : 'border-gray-200'}`}>
+      className={`bg-white rounded-2xl border p-4 transition-colors ${highlighted ? 'border-blue-400 ring-2 ring-blue-200' : 'border-gray-200'}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex gap-3 flex-1 min-w-0">
           <div className="text-2xl mt-0.5 shrink-0">{item._type === 'study' ? '📚' : '🚌'}</div>
@@ -228,7 +228,7 @@ function DiscountRow({ item, billLine, discountRules, actions, busy }: {
       {/* Applied auto discounts — clickable to override off */}
       {autoApplied.length > 0 && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Auto</span>
+          <span className="text-[10px] text-gray-500 font-medium">Auto</span>
           {autoApplied.map(d => {
             const rule = discountRules.find(r => r.id === d.ruleId);
             if (!rule) return (
@@ -252,7 +252,7 @@ function DiscountRow({ item, billLine, discountRules, actions, busy }: {
       {/* Applied admin discounts — clickable to remove */}
       {adminApplied.length > 0 && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Manual</span>
+          <span className="text-[10px] text-gray-500 font-medium">Manual</span>
           {adminApplied.map(d => {
             const rule = discountRules.find(r => r.id === d.ruleId);
             if (!rule) return (
@@ -276,7 +276,7 @@ function DiscountRow({ item, billLine, discountRules, actions, busy }: {
       {/* Overrides present — offer a way back to automatic */}
       {Object.keys(item.discountOverrides ?? {}).length > 0 && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Ajustado</span>
+          <span className="text-[10px] text-gray-500 font-medium">Ajustado</span>
           <button
             onClick={() => actions.resetDiscountsToAuto(item)}
             disabled={busy}
@@ -290,7 +290,7 @@ function DiscountRow({ item, billLine, discountRules, actions, busy }: {
       {/* Any other active rule for this scope — click to apply */}
       {item.status !== 'cancelled' && availableRules.length > 0 && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Adicionar</span>
+          <span className="text-[10px] text-gray-500 font-medium">Adicionar</span>
           {availableRules.map(r => (
             <button key={r.id}
               onClick={() => actions.toggleManualDiscount(item, r)}

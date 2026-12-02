@@ -66,7 +66,7 @@ export default function Sidebar() {
         <SidebarSection title="Dia a dia">
           <SidebarNavLink to="/admin/calendar">📅 Calendário</SidebarNavLink>
           <SidebarNavLink to="/admin/billing">💶 Cobranças</SidebarNavLink>
-          {on('email') && <SidebarNavLink to="/admin/email-center">✉️ Email Center</SidebarNavLink>}
+          {on('email') && <SidebarNavLink to="/admin/email-center">✉️ Emails</SidebarNavLink>}
         </SidebarSection>
 
         {on('staff') && <SidebarSection title="Equipa">

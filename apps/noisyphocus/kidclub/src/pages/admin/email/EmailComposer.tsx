@@ -186,7 +186,7 @@ export default function EmailComposer({ draft, draftVersion }: { draft: Draft | 
       </section>
 
       {/* ── Audience ── */}
-      <section className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+      <section className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3">
         <div className="flex items-baseline justify-between gap-2 flex-wrap">
           <h2 className="font-semibold text-gray-800">Destinatários</h2>
           <p className="text-sm text-gray-600">
@@ -249,7 +249,7 @@ export default function EmailComposer({ draft, draftVersion }: { draft: Draft | 
       </section>
 
       {/* ── Preview + checks ── */}
-      <section className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+      <section className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <h2 className="font-semibold text-gray-800">Pré-visualização</h2>
           {selected.length > 0 && (

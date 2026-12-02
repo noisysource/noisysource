@@ -101,7 +101,7 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
 
 export function BodyEditor({ editor }: { editor: Editor | null }) {
   return (
-    <div className="border border-gray-300 rounded-lg bg-white">
+    <div className="border border-gray-300 rounded-2xl bg-white">
       <EditorToolbar editor={editor} />
       <EditorContent editor={editor} />
     </div>
@@ -115,7 +115,7 @@ export function VariablePalette({ onInsert }: { onInsert: (key: VariableKey) => 
     <div className="space-y-3">
       {groups.map(g => (
         <div key={g}>
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{g}</p>
+          <p className="text-sm font-semibold text-gray-500 mb-1">{g}</p>
           <div className="flex flex-wrap gap-1.5">
             {VARIABLES.filter(v => v.group === g).map(v => (
               <button key={v.key} type="button" draggable

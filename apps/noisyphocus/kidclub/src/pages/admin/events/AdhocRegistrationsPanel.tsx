@@ -67,7 +67,7 @@ export default function AdhocRegistrationsPanel({ event, onChanged }: { event: A
       <div>
         <div className="flex items-center justify-between mb-3 print:hidden">
           <button onClick={() => setSheetDay(null)} className="text-sm text-gray-500 hover:text-gray-700">← Inscrições</button>
-          <button onClick={() => window.print()} className="text-sm bg-gray-800 text-white px-3 py-1.5 rounded">Imprimir</button>
+          <button onClick={() => window.print()} className="text-sm bg-blue-800 text-white px-3 py-1.5 rounded-full">Imprimir</button>
         </div>
         <h3 className="text-lg font-semibold">{event.name} — {fmtDay(sheetDay)}{day?.startTime ? ` · ${day.startTime}${day.endTime ? `–${day.endTime}` : ''}` : ''}</h3>
         <p className="text-sm text-gray-500 mb-3">{list.reduce((n, r) => n + r.children.length, 0)} crianças{list.some(r => r.status === 'held') ? ' (inclui por pagar, marcadas com *)' : ''}</p>
@@ -103,7 +103,7 @@ export default function AdhocRegistrationsPanel({ event, onChanged }: { event: A
         {event.days.map(d => (
           <button key={d.date} onClick={() => setSheetDay(d.date)} className="text-xs border border-gray-300 rounded px-2 py-1 hover:bg-gray-50">📋 Lista {fmtDay(d.date)}</button>
         ))}
-        <button onClick={() => setWalkIn(w => !w)} className="text-xs bg-indigo-600 text-white rounded px-2 py-1 hover:bg-indigo-700">+ Inscrição presencial</button>
+        <button onClick={() => setWalkIn(w => !w)} className="text-xs bg-indigo-600 text-white rounded-full px-2 py-1 hover:bg-indigo-700 font-bold">+ Inscrição presencial</button>
       </div>
 
       {walkIn && (
@@ -128,7 +128,7 @@ export default function AdhocRegistrationsPanel({ event, onChanged }: { event: A
       ) : shown.length === 0 ? (
         <p className="text-sm text-gray-400">Sem inscrições{showAll ? '' : ' ativas'}.</p>
       ) : (
-        <div className="divide-y divide-gray-100 border border-gray-200 rounded-lg bg-white">
+        <div className="divide-y divide-gray-100 border border-gray-200 rounded-2xl bg-white">
           {shown.map(r => {
             const bill = r.billingId ? bills[r.billingId] : undefined;
             const st = STATUS[r.status] ?? { label: r.status, cls: 'bg-gray-50 text-gray-600 border-gray-200' };

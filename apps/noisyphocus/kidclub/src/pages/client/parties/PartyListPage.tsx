@@ -51,12 +51,12 @@ export default function PartyListPage() {
   if (loadError) return <div className="p-6 max-w-2xl mx-auto"><p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{loadError}</p></div>;
 
   return (
-    <div className="p-6 max-w-2xl mx-auto space-y-5">
+    <div className="max-w-2xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-800">🎈 As minhas festas</h1>
         <Link
           to="/client/parties/new"
-          className="bg-pink-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-pink-700 transition"
+          className="bg-pink-600 text-white text-sm font-bold px-4 py-2 rounded-full hover:bg-pink-700 transition"
         >
           + Nova reserva
         </Link>
@@ -78,7 +78,7 @@ export default function PartyListPage() {
               <Link
                 key={b.id}
                 to={`/client/parties/${b.id}`}
-                className="block border border-gray-200 rounded-xl p-5 bg-white hover:shadow-md transition"
+                className="block border border-gray-200 rounded-2xl p-5 bg-white hover:shadow-md transition"
               >
                 <div className="flex justify-between items-start">
                   <div>

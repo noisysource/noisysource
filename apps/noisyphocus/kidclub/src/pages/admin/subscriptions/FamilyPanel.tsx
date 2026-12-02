@@ -115,7 +115,7 @@ export default function FamilyPanel({ group, fam, data, actions, highlightId, on
           {/* Family */}
           <section className="space-y-2">
             <div className="flex items-center">
-              <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex-1">Família</h3>
+              <h3 className="text-sm font-semibold text-gray-500 flex-1">Família</h3>
               {!editingFamily && (
                 <button onClick={() => setEditingFamily(true)} className="text-xs text-blue-600 hover:underline">✏️ Editar</button>
               )}
@@ -123,7 +123,7 @@ export default function FamilyPanel({ group, fam, data, actions, highlightId, on
             {editingFamily ? (
               <FamilyContactForm group={group} onSaved={applyFamilyPatch} onCancel={() => setEditingFamily(false)} />
             ) : (
-              <div className="bg-white border border-gray-200 rounded-lg p-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+              <div className="bg-white border border-gray-200 rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                 <Field label="Encarregado" value={group.contactName} />
                 <Field label="Email" value={group.contactEmail} />
                 <Field label="Telefone" value={group.contactPhone} />
@@ -149,14 +149,14 @@ export default function FamilyPanel({ group, fam, data, actions, highlightId, on
           {/* Bills */}
           {group.familyId && (
             <section className="space-y-2">
-              <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Cobranças</h3>
+              <h3 className="text-sm font-semibold text-gray-500">Cobranças</h3>
               <FamilyBills bills={group.bills} onChanged={data.reload} />
             </section>
           )}
 
           {/* Children and their subscriptions */}
           <section className="space-y-4">
-            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+            <h3 className="text-sm font-semibold text-gray-500">
               Crianças ({group.children.length}) · Inscrições ({group.count})
             </h3>
             {group.children.length === 0 && <p className="text-sm text-gray-400">Nenhuma criança registada.</p>}

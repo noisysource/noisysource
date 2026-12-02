@@ -125,7 +125,7 @@ export default function ChildDetailPage() {
 
   if (!child) {
     return (
-      <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
+      <div className="bg-white p-8 rounded-2xl border border-gray-200 text-center">
         <p className="text-gray-500 mb-4">Não encontrámos esta criança.</p>
         <Link to="/client/children" className="text-blue-600 hover:underline">
           ← Voltar às crianças
@@ -156,7 +156,7 @@ export default function ChildDetailPage() {
         </div>
         <button
           onClick={() => setIsEditing(!isEditing)}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          className="bg-blue-600 text-white px-4 py-2 rounded-full hover:bg-blue-700 font-bold"
         >
           {isEditing ? 'Cancelar' : 'Editar'}
         </button>
@@ -273,7 +273,7 @@ export default function ChildDetailPage() {
 
                 <button
                   onClick={handleSave}
-                  className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+                  className="bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 font-bold"
                 >
                   Guardar
                 </button>
@@ -348,7 +348,7 @@ export default function ChildDetailPage() {
             </div>
 
             {studySubscriptions.length === 0 && transportSubscriptions.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No subscriptions yet.</p>
+              <p className="text-gray-500 text-center py-4">Ainda sem inscrições.</p>
             ) : (
               <div className="space-y-3">
                 {studySubscriptions.map(sub => (

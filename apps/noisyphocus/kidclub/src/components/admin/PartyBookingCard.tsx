@@ -133,11 +133,11 @@ export default function PartyBookingCard({
         <div className="mt-4 flex justify-end space-x-2">
           {booking.status === "pending" && (
             <>
-              <button onClick={() => confirmBooking(booking.id)} className="px-3 py-1 bg-green-500 text-white rounded-md hover:bg-green-600">Confirmar</button>
+              <button onClick={() => confirmBooking(booking.id)} className="px-3 py-1 bg-blue-600 text-white rounded-full hover:bg-blue-700 font-bold">Confirmar</button>
               <button onClick={() => rejectBooking(booking.id)} className="px-3 py-1 bg-red-500 text-white rounded-md hover:bg-red-600">Rejeitar</button>
             </>
           )}
-          <button onClick={() => onEditBooking(booking)} className="px-3 py-1 bg-blue-500 text-white rounded-md hover:bg-blue-600">Editar</button>
+          <button onClick={() => onEditBooking(booking)} className="px-3 py-1 bg-blue-500 text-white rounded-full hover:bg-blue-600 font-bold">Editar</button>
         </div>
       </div>
     </li>

@@ -554,7 +554,7 @@ export default function PaymentsPage() {
 
                     {/* Multibanco reference */}
                     {record.status === 'processing' && record.multibancoEntity && (
-                      <div className="mt-3 bg-white rounded-lg p-3 border border-green-200">
+                      <div className="mt-3 bg-white rounded-2xl p-3 border border-green-200">
                         <p className="text-xs font-semibold text-green-800 mb-1">Referência Multibanco</p>
                         <p className="text-sm font-mono">Entidade: <strong>{record.multibancoEntity}</strong></p>
                         <p className="text-sm font-mono">Referência: <strong>{record.multibancoReference}</strong></p>

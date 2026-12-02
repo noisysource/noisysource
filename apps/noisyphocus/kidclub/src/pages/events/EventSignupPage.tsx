@@ -179,7 +179,7 @@ export default function EventSignupPage() {
               A inscrever como família KidClub{family?.name ? ` — ${family.name}` : ''}{hasMemberPrice ? ', com preço de cliente' : ''}.
             </div>
           ) : (
-            <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-600">
+            <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3 text-sm text-gray-600">
               Não precisa de conta para se inscrever.{' '}
               {!user && (
                 <>Já é cliente KidClub? <Link to="/login" state={{ from: location.pathname }} className="text-indigo-600 font-medium hover:underline">Entre</Link>
@@ -328,7 +328,7 @@ export default function EventSignupPage() {
             <p className="text-xs text-gray-400 text-right">IVA incluído · {childCount} criança(s) × {days.length} dia(s)</p>
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button type="submit" disabled={submitting || familyLoading}
-              className="mt-4 w-full bg-pink-600 text-white font-semibold py-3 rounded-xl hover:bg-pink-700 disabled:opacity-60 transition">
+              className="mt-4 w-full bg-pink-600 text-white font-bold py-3 rounded-full hover:bg-pink-700 disabled:opacity-60 transition">
               {submitting ? 'A enviar...' : member && payment === 'monthly' ? 'Inscrever e juntar à mensalidade' : total > 0 ? 'Continuar para pagamento' : 'Inscrever'}
             </button>
             {(!member || payment === 'now') && total > 0 && (

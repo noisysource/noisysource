@@ -166,8 +166,8 @@ function KPI({ label, value, sub, color = 'text-gray-900' }: {
   label: string; value: string; sub?: string; color?: string;
 }) {
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4">
-      <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{label}</div>
+    <div className="bg-white border border-gray-200 rounded-2xl p-4">
+      <div className="text-sm font-semibold text-gray-500 mb-1">{label}</div>
       <div className={`text-2xl font-bold ${color}`}>{value}</div>
       {sub && <div className="text-xs text-gray-400 mt-0.5">{sub}</div>}
     </div>
@@ -803,10 +803,10 @@ export default function FinancialSummaryPage() {
       </div>
 
       {/* Filter bar */}
-      <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+      <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Estado das inscrições</div>
+            <div className="text-sm font-semibold text-gray-500 mb-1.5">Estado das inscrições</div>
             <div className="flex gap-1.5">
               {ALL_STATUSES.map(s => (
                 <button
@@ -825,7 +825,7 @@ export default function FinancialSummaryPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Serviço</div>
+            <div className="text-sm font-semibold text-gray-500 mb-1.5">Serviço</div>
             <div className="flex gap-1.5">
               {(['both', 'transport', 'study'] as ServiceFilter[]).map(f => (
                 <button
@@ -844,7 +844,7 @@ export default function FinancialSummaryPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Atalhos</div>
+            <div className="text-sm font-semibold text-gray-500 mb-1.5">Atalhos</div>
             <div className="flex gap-1.5">
               {PRESETS.map(p => (
                 <button
@@ -863,7 +863,7 @@ export default function FinancialSummaryPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Período</div>
+            <div className="text-sm font-semibold text-gray-500 mb-1.5">Período</div>
             <div className="flex gap-1.5 items-center">
               <button
                 onClick={() => setMonthFilter('all')}
@@ -895,7 +895,7 @@ export default function FinancialSummaryPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Receita</div>
+            <div className="text-sm font-semibold text-gray-500 mb-1.5">Receita</div>
             <div className="flex gap-1.5">
               {([['received', 'Recebido', 'bg-green-100 text-green-700'], ['forecast', 'Previsto', 'bg-blue-100 text-blue-700']] as const).map(([k, label, on]) => (
                 <button
@@ -946,7 +946,7 @@ export default function FinancialSummaryPage() {
       </div>
 
       {/* P&L table */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100">
           <h2 className="text-sm font-semibold text-gray-700">Demonstração de resultados</h2>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -954,7 +954,7 @@ export default function FinancialSummaryPage() {
           </p>
         </div>
         <div className="px-5 py-3">
-          <div className="flex items-center justify-between pb-2 border-b border-gray-200 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+          <div className="flex items-center justify-between pb-2 border-b border-gray-200 text-sm font-semibold text-gray-500">
             <span className="w-40">Cenário</span>
             <span className="w-20 text-right">Receita</span>
             <span className="w-20 text-right">Custos</span>
@@ -976,7 +976,7 @@ export default function FinancialSummaryPage() {
       </div>
 
       {/* Billed vs received, per month — from the bills themselves */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100">
           <h2 className="text-sm font-semibold text-gray-700">Faturação por mês</h2>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -989,7 +989,7 @@ export default function FinancialSummaryPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs font-semibold text-gray-400 uppercase tracking-wide border-b border-gray-200">
+                <tr className="text-sm font-semibold text-gray-500 border-b border-gray-200">
                   <th className="text-left px-5 py-2">Mês</th>
                   <th className="text-right px-5 py-2">Faturas</th>
                   <th className="text-right px-5 py-2">Faturado</th>
@@ -1024,7 +1024,7 @@ export default function FinancialSummaryPage() {
 
       {/* Discount scenarios — simulation only, nothing is written */}
       {rulesInUse.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
           <div className="px-5 py-3 border-b border-gray-100 flex items-start justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-sm font-semibold text-gray-700">Simular descontos</h2>
@@ -1096,7 +1096,7 @@ export default function FinancialSummaryPage() {
           <div className="px-5 py-3 border-t border-gray-100 bg-gray-50">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
               <div>
-                <div className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold">Receita</div>
+                <div className="text-[11px] text-gray-500 font-semibold">Receita</div>
                 <div className="font-mono text-base font-semibold text-blue-600 tabular-nums">{eur(scenarioRevenue)}</div>
                 {scenarioOn && (
                   <div className={`font-mono text-[11px] tabular-nums ${scenarioDelta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -1105,12 +1105,12 @@ export default function FinancialSummaryPage() {
                 )}
               </div>
               <div>
-                <div className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold">Custos</div>
+                <div className="text-[11px] text-gray-500 font-semibold">Custos</div>
                 <div className="font-mono text-base font-semibold text-red-500 tabular-nums">−{eur(totalCost)}</div>
                 <div className="text-[11px] text-gray-400">fixos — não variam</div>
               </div>
               <div>
-                <div className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold">Lucro</div>
+                <div className="text-[11px] text-gray-500 font-semibold">Lucro</div>
                 <div className={`font-mono text-base font-semibold tabular-nums ${scenarioProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                   {eur(scenarioProfit)}
                 </div>
@@ -1121,7 +1121,7 @@ export default function FinancialSummaryPage() {
                 )}
               </div>
               <div>
-                <div className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold">Margem</div>
+                <div className="text-[11px] text-gray-500 font-semibold">Margem</div>
                 <div className={`font-mono text-base font-semibold tabular-nums ${scenarioMargin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                   {(scenarioMargin * 100).toFixed(1)}%
                 </div>
@@ -1150,7 +1150,7 @@ export default function FinancialSummaryPage() {
       )}
 
       {/* Revenue detail — collapsible, line-by-line origin of the "Receita" figure */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
         <button
           onClick={() => setDetailOpen(o => !o)}
           className="w-full px-5 py-3 flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
@@ -1168,7 +1168,7 @@ export default function FinancialSummaryPage() {
             ) : (
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-white">
-                  <tr className="text-xs font-semibold text-gray-400 uppercase tracking-wide border-b border-gray-200">
+                  <tr className="text-sm font-semibold text-gray-500 border-b border-gray-200">
                     <th className="text-left px-5 py-2">Encarregado</th>
                     <th className="text-left px-5 py-2">Criança</th>
                     <th className="text-left px-5 py-2">Serviço</th>
@@ -1218,14 +1218,14 @@ export default function FinancialSummaryPage() {
       <div className={`grid grid-cols-1 gap-4 ${showTransport && showStudy ? 'md:grid-cols-2' : ''}`}>
         {/* Transport */}
         {showTransport && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
           <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-700">🚌 Transporte</h2>
             <Link to="/admin/transportes" className="text-xs text-indigo-600 hover:underline">Ver quadro →</Link>
           </div>
           <div className="px-5 py-4 space-y-3">
             <div>
-              <div className="text-xs text-gray-400 uppercase font-semibold tracking-wide mb-1">Receita (filtro atual)</div>
+              <div className="text-sm text-gray-500 font-semibold mb-1">Receita (filtro atual)</div>
               <div className="text-xl font-bold text-blue-600">{eur(tRevenue)}</div>
               <div className="text-xs text-gray-400">{subsCounted('transport')} inscrições — {basisLabel}</div>
             </div>
@@ -1278,14 +1278,14 @@ export default function FinancialSummaryPage() {
 
         {/* Study Room */}
         {showStudy && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
           <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-700">📚 Sala de Estudo</h2>
             <Link to="/admin/study-room-planner" className="text-xs text-indigo-600 hover:underline">Ver planeador →</Link>
           </div>
           <div className="px-5 py-4 space-y-3">
             <div>
-              <div className="text-xs text-gray-400 uppercase font-semibold tracking-wide mb-1">Receita (filtro atual)</div>
+              <div className="text-sm text-gray-500 font-semibold mb-1">Receita (filtro atual)</div>
               <div className="text-xl font-bold text-blue-600">{eur(sRevenue)}</div>
               <div className="text-xs text-gray-400">{subsCounted('study')} inscrições — {basisLabel}</div>
             </div>
@@ -1327,14 +1327,14 @@ export default function FinancialSummaryPage() {
       {/* Fixed costs — edited here directly, independent of the Transport Planner.
           The planner only estimates cost while planning a route; it never feeds
           these numbers, so the P&L stays correct even with no route ever saved. */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100">
           <h2 className="text-sm font-semibold text-gray-700">Custos Fixos (por mês)</h2>
           <p className="text-xs text-gray-400 mt-0.5">Editar diretamente aqui — não depende do planeador de rotas. Os totais acima multiplicam pelo número de meses do período.</p>
         </div>
         <div className="px-5 py-3 grid grid-cols-1 sm:grid-cols-2 gap-x-8 divide-y sm:divide-y-0 divide-gray-100">
           <div className="divide-y divide-gray-100">
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide pt-2 pb-1">🚌 Transporte</div>
+            <div className="text-sm font-semibold text-gray-500 pt-2 pb-1">🚌 Transporte</div>
             {vehiclesOf(tConfig).map(v => {
               const inputs = vehicleInputs[v.id] ?? toVehicleInputs(v);
               const setInput = (field: VehicleField, value: string) =>
@@ -1383,7 +1383,7 @@ export default function FinancialSummaryPage() {
             </div>
           </div>
           <div className="divide-y divide-gray-100">
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide pt-2 pb-1">📚 Sala de Estudo</div>
+            <div className="text-sm font-semibold text-gray-500 pt-2 pb-1">📚 Sala de Estudo</div>
             <EditableCostRow
               label="Professora"
               value={costInputs['study.teacherMonthlyCost']}

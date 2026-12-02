@@ -21,7 +21,7 @@ export default function BankDetailsPanel() {
   };
 
   return (
-    <div className={`rounded-lg border px-4 py-3 text-sm ${missing ? 'bg-amber-50 border-amber-200' : 'bg-white border-gray-200'}`}>
+    <div className={`rounded-2xl border px-4 py-3 text-sm ${missing ? 'bg-amber-50 border-amber-200' : 'bg-white border-gray-200'}`}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className={missing ? 'text-amber-800' : 'text-gray-600'}>
           🏦 Dados para transferência:{' '}
@@ -44,7 +44,7 @@ export default function BankDetailsPanel() {
             <input value={form.accountHolder} onChange={e => setForm(f => ({ ...f, accountHolder: e.target.value }))}
               className="mt-0.5 w-full border rounded px-2 py-1.5 text-sm" />
           </label>
-          <button onClick={save} disabled={saving} className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-medium rounded hover:bg-indigo-700 disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-full hover:bg-indigo-700 disabled:opacity-50">
             {saving ? 'A guardar...' : 'Guardar'}
           </button>
         </div>

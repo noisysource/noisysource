@@ -137,8 +137,21 @@ calm blue, tinted surfaces instead of white, round corners, Fredoka headings and
   - **Children list and child page:** cards with the child's initial; the child page was half in English
     ("Basic Information", "Monthly Cost", status "active") and is now in Portuguese; its "Quick Actions" lost two links
     that led nowhere (`/client/family/schedule`, `/client/children/:id/subscriptions`).
-- **Next:** Renato looks at it on dev. Still in the old layout: account, calendar, the two subscription detail pages,
-  parties/camps/events for parents, every admin page but Hoje and Funcionalidades, the public landing/party/event pages.
+- **Third pass, same day (Renato: "finish the whole implementation without merge so I can test end to end"):**
+  every remaining screen is in the look. Done mechanically across ~60 files (pill buttons, 22px cards without shadows,
+  sentence-case labels instead of small capitals, dark and bright-green buttons to the KidClub blues; green stays for
+  "paid/approve", red for delete), then by hand where it showed:
+  - **The admin works on a phone:** the sidebar is a drawer opened from the header below `md` (`AdminLayout`).
+    The wide tables (billing, transport board, planner) still scroll sideways.
+  - Pages no longer add their own padding on top of the layout's; billing totals stack on a phone.
+  - **English left in the app is gone:** staff pages (Editar colaborador, Novo utilizador, "Entrar como"), the admin
+    calendar's month and weekday, a few alerts. `Sidebar`: "Email Center" is "Emails".
+  - Parent "As minhas inscrições": same cards as the children page.
+- **Not done, on purpose:** step 3 (each company's own invoicing, payment and email accounts) needs real accounts from
+  a company; the emails families receive keep their old design; the platform demo app (`apps/noisysource/platform`) is
+  untouched and still not on dev (Tesla secret in `noisysource-dev`).
+- **Next:** Renato tests end to end on dev (test plan: the 2026-11-30 section below, with `/admin` now opening Hoje).
+  Nothing is merged.
 
 ## 🧪 2026-12-01: Renato tested it. Works; the UI doesn't; more test data
 

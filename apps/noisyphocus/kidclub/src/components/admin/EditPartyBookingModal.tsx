@@ -31,7 +31,7 @@ export default function EditPartyBookingModal({
           />
         </div>
         <div className="flex justify-end space-x-2 p-4 bg-gray-50 rounded-b-lg mt-auto">
-          <button onClick={onClose} className="px-4 py-2 bg-gray-300 text-black rounded-md hover:bg-gray-400">Close</button>
+          <button onClick={onClose} className="px-4 py-2 bg-gray-300 text-black rounded-md hover:bg-gray-400">Fechar</button>
         </div>
       </div>
     </div>

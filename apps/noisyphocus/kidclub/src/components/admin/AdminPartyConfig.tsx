@@ -75,10 +75,10 @@ export default function PartyConfigAdmin() {
   if (!config) return <div className="p-4">A carregar configurações...</div>;
 
   return (
-    <div className="p-4 space-y-6">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-800">🎂 Configuração das Festas</h2>
-        <button onClick={handleSave} className="bg-blue-600 text-white px-4 py-2 rounded-lg shadow hover:bg-blue-700 transition-colors">
+        <button onClick={handleSave} className="bg-blue-600 text-white px-4 py-2 rounded-full shadow hover:bg-blue-700 transition-colors font-bold">
           Guardar Alterações
         </button>
       </div>
@@ -87,7 +87,7 @@ export default function PartyConfigAdmin() {
       <div className="space-y-4">
         <div className="flex justify-between items-center">
           <h3 className="text-xl font-semibold text-gray-700">Tipos de Festa</h3>
-          <button onClick={addPartyType} className="bg-green-500 text-white px-3 py-1 rounded-lg shadow hover:bg-green-600 transition-colors text-sm">
+          <button onClick={addPartyType} className="bg-blue-600 text-white px-3 py-1 rounded-full shadow hover:bg-blue-700 transition-colors text-sm font-bold">
             + Adicionar
           </button>
         </div>
@@ -127,7 +127,7 @@ export default function PartyConfigAdmin() {
       <div className="space-y-4">
         <div className="flex justify-between items-center">
           <h3 className="text-xl font-semibold text-gray-700">Extras</h3>
-          <button onClick={addExtra} className="bg-green-500 text-white px-3 py-1 rounded-lg shadow hover:bg-green-600 transition-colors text-sm">
+          <button onClick={addExtra} className="bg-blue-600 text-white px-3 py-1 rounded-full shadow hover:bg-blue-700 transition-colors text-sm font-bold">
             + Adicionar
           </button>
         </div>

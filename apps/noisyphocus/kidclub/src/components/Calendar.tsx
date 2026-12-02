@@ -259,7 +259,7 @@ export default function Calendar({ summaryData, detailData, year: initialYear, m
             const dayClass = available ? 'bg-green-200 hover:bg-green-300' : 'bg-red-200';
 
             return (
-              <div key={index} className={`p-4 rounded-lg text-center cursor-pointer ${dayClass} ${selectedDay && selectedDay.toDateString() === day.toDateString() ? 'bg-blue-500 text-white' : ''}`} onClick={() => available && handleDayClick(day)}>
+              <div key={index} className={`p-4 rounded-full text-center cursor-pointer ${dayClass} ${selectedDay && selectedDay.toDateString() === day.toDateString() ? 'bg-blue-500 text-white' : ''} font-bold`} onClick={() => available && handleDayClick(day)}>
                 <p>{day.getDate()}</p>
                 {available && <p className="text-xs">({availableSlots}/{totalSlots}) livres</p>}
               </div>

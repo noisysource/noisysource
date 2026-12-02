@@ -124,7 +124,7 @@ function StudySettingsModal({
   const set = (k: keyof StudyCenterConfig, v: number) => setCfg(prev => ({ ...prev, [k]: v }));
 
   const sectionTitle = (t: string) => (
-    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t}</p>
+    <p className="text-sm font-semibold text-gray-500 mb-2">{t}</p>
   );
   const hint = (t: string) => <p className="text-xs text-gray-400 mt-1">{t}</p>;
 
@@ -322,7 +322,7 @@ export default function StudyRoomPlannerPage() {
           <div className="flex items-center gap-5 divide-x divide-gray-200">
             {/* Costs */}
             <div>
-              <div className="text-xs text-gray-400 uppercase font-semibold tracking-wide">Custo mensal</div>
+              <div className="text-sm text-gray-500 font-semibold">Custo mensal</div>
               <div className="text-lg font-bold text-red-600">{eur(monthlyCost)}</div>
               <div className="text-xs text-gray-400 space-x-1">
                 <span>{eur(config.teacherMonthlyCost ?? 900)} prof.</span>
@@ -332,7 +332,7 @@ export default function StudyRoomPlannerPage() {
             </div>
             {/* Forecast — confirmed + pending */}
             <div className="pl-5">
-              <div className="text-xs text-gray-400 uppercase font-semibold tracking-wide">Estimado</div>
+              <div className="text-sm text-gray-500 font-semibold">Estimado</div>
               <div className="text-lg font-bold text-indigo-600">{eur(forecastRevenue)}</div>
               <div className={`text-xs font-semibold ${forecastProfit >= 0 ? 'text-green-600' : 'text-red-500'}`}>
                 {forecastProfit >= 0 ? '+' : '−'}{eur(forecastProfit)} lucro · <span className="font-normal text-gray-400">
@@ -344,7 +344,7 @@ export default function StudyRoomPlannerPage() {
             </div>
             {/* Reality — confirmed only */}
             <div className="pl-5">
-              <div className="text-xs text-gray-400 uppercase font-semibold tracking-wide">Realidade</div>
+              <div className="text-sm text-gray-500 font-semibold">Realidade</div>
               <div className="text-lg font-bold text-blue-600">{eur(confirmedRevenue)}</div>
               <div className={`text-xs font-semibold ${confirmedProfit >= 0 ? 'text-green-600' : 'text-red-500'}`}>
                 {confirmedProfit >= 0 ? '+' : '−'}{eur(confirmedProfit)} lucro · <span className="font-normal text-gray-400">{confirmedCount} confirm.</span>
@@ -389,12 +389,12 @@ export default function StudyRoomPlannerPage() {
             {/* Week filter */}
             <div className="flex gap-1 rounded-lg border border-gray-200 overflow-hidden text-sm">
               <button onClick={() => setSelectedWeek(null)}
-                className={`px-3 py-1.5 font-medium transition-colors ${selectedWeek === null ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
+                className={`px-3 py-1.5 font-bold transition-colors ${selectedWeek === null ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
                 Todas
               </button>
               {weekRanges.map(({ weekNum, label }) => (
                 <button key={weekNum} onClick={() => setSelectedWeek(weekNum)}
-                  className={`px-3 py-1.5 font-medium transition-colors whitespace-nowrap ${selectedWeek === weekNum ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
+                  className={`px-3 py-1.5 font-bold transition-colors whitespace-nowrap ${selectedWeek === weekNum ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
                   {label}
                 </button>
               ))}
@@ -403,7 +403,7 @@ export default function StudyRoomPlannerPage() {
             <div className="flex gap-1 rounded-lg border border-gray-200 overflow-hidden text-sm">
               {([['active', 'Confirmados'], ['pending', 'Pendentes'], ['all', 'Todos']] as const).map(([v, l]) => (
                 <button key={v} onClick={() => setStatusFilter(v)}
-                  className={`px-3 py-1.5 font-medium transition-colors ${statusFilter === v ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
+                  className={`px-3 py-1.5 font-bold transition-colors ${statusFilter === v ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
                   {l}
                 </button>
               ))}
@@ -412,13 +412,13 @@ export default function StudyRoomPlannerPage() {
         </div>
 
         {allHours.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center text-gray-400">
+          <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-gray-400">
             {statusFilter === 'active' ? 'Nenhum aluno confirmado.' : 'Nenhuma inscrição encontrada.'}
           </div>
         ) : (
           <>
             {/* Weekly grid */}
-            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-6">
+            <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden mb-6">
               <div className="grid border-b border-gray-200" style={{ gridTemplateColumns: '80px repeat(5, 1fr)' }}>
                 <div className="p-3 text-xs text-gray-400 font-medium" />
                 {WEEKDAYS.map(({ value, label }) => (
@@ -466,7 +466,7 @@ export default function StudyRoomPlannerPage() {
               const dayLabel = WEEKDAYS.find(w => w.value === day)?.label ?? day;
               const slotEntries = slotMap[day]?.[hour] ?? [];
               return (
-                <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+                <div className="bg-white rounded-2xl border border-gray-200 p-5 mb-6">
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="font-semibold text-gray-900">{dayLabel} · {hour}</h2>
                     <div className="flex items-center gap-2">
@@ -506,7 +506,7 @@ export default function StudyRoomPlannerPage() {
 
             {/* Per-day lists */}
             <div className="mt-2">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Lista por dia</h2>
+              <h2 className="text-sm font-semibold text-gray-500 mb-3">Lista por dia</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {WEEKDAYS.map(({ value: day, label }) => {
                   const dayEntries = filtered.filter(e => e.days.some(d => d.day === day));
@@ -515,7 +515,7 @@ export default function StudyRoomPlannerPage() {
                     .sort(([a], [b]) => a.localeCompare(b))
                     .map(([hour, entries]) => ({ hour, entries }));
                   return (
-                    <div key={day} className="bg-white rounded-xl border border-gray-200 p-4">
+                    <div key={day} className="bg-white rounded-2xl border border-gray-200 p-4">
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="font-semibold text-gray-800">{label}</h3>
                         <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{dayEntries.length} alunos</span>

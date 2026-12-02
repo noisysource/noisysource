@@ -47,7 +47,7 @@ function FreshStartPanel() {
 
   return (
     <div className="bg-red-50 border border-red-200 rounded-lg p-6 mb-10">
-      <h2 className="text-lg font-bold text-red-900 mb-1">Limpeza Total — Fresh Start</h2>
+      <h2 className="text-lg font-bold text-red-900 mb-1">Limpeza total</h2>
       <p className="text-sm text-red-700 mb-4">
         Elimina <strong>todos os dados de clientes</strong> — famílias, crianças, inscrições, faturas e pagamentos.
         Configurações, colaboradores e calendário <strong>não são afetados</strong>.
@@ -219,7 +219,7 @@ export default function DataManagementPage() {
 
   const handleLoadSampleData = async () => {
     if (!collectionName) {
-      setMessage('Please select a collection to load sample data into.');
+      setMessage('Escolha uma coleção para carregar os dados de exemplo.');
       return;
     }
     if (collectionName !== 'studyroom') {
@@ -259,7 +259,7 @@ export default function DataManagementPage() {
 
   const handleDeleteSelected = async () => {
     if (selectedDocuments.length === 0) {
-      setMessage('Please select documents to delete.');
+      setMessage('Escolha os documentos a apagar.');
       return;
     }
 
@@ -285,7 +285,7 @@ export default function DataManagementPage() {
 
   const handleDeleteAll = async () => {
     if (!collectionName) {
-      setMessage('Please select a collection to delete from.');
+      setMessage('Escolha a coleção de onde apagar.');
       return;
     }
 
@@ -309,7 +309,7 @@ export default function DataManagementPage() {
   };
 
   return (
-    <div className="p-6">
+    <div>
       <h1 className="text-2xl font-bold mb-6">Gestão de Dados</h1>
 
       <MaintenancePanel />
@@ -326,7 +326,7 @@ export default function DataManagementPage() {
           <div className="mb-8">
             <h2 className="text-xl font-bold mb-2">Ações</h2>
             <div className="flex space-x-4">
-              <button onClick={handleLoadSampleData} disabled={loading} className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 disabled:bg-gray-400">
+              <button onClick={handleLoadSampleData} disabled={loading} className="bg-blue-600 text-white px-4 py-2 rounded-full hover:bg-blue-700 disabled:bg-gray-400 font-bold">
                 {loading ? 'A carregar...' : 'Carregar Dados de Exemplo'}
               </button>
               <button onClick={handleDeleteAll} disabled={loading} className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 disabled:bg-gray-400">

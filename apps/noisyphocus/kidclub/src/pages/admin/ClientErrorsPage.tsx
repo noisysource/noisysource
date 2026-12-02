@@ -58,7 +58,7 @@ export default function ClientErrorsPage() {
   const people = new Set(visible.map(r => r.userId)).size;
 
   return (
-    <div className="p-6 max-w-6xl">
+    <div className="max-w-6xl">
       <h1 className="text-2xl font-bold mb-1">Erros dos clientes</h1>
       <p className="text-sm text-gray-500 mb-4">
         Ações que falharam (inscrições, pagamentos, perfil…), muitas vezes sem o cliente ver um erro.
@@ -75,11 +75,11 @@ export default function ClientErrorsPage() {
       ) : error ? (
         <p className="text-red-600">{error}</p>
       ) : visible.length === 0 ? (
-        <p className="text-gray-500 bg-white border border-gray-200 rounded-lg p-6 text-center">Sem erros registados. 🎉</p>
+        <p className="text-gray-500 bg-white border border-gray-200 rounded-2xl p-6 text-center">Sem erros registados. 🎉</p>
       ) : (
         <>
           <p className="text-sm text-gray-600 mb-2">{visible.length} erro(s), {people} pessoa(s)</p>
-          <div className="bg-white border border-gray-200 rounded-lg overflow-x-auto">
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-gray-600">
                 <tr>

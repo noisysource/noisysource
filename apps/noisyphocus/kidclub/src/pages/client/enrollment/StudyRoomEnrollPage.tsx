@@ -265,7 +265,7 @@ export default function StudyRoomEnrollPage() {
             <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-center">{submitError}</p>
           )}
           <button type="submit" disabled={creatingChild}
-            className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-60">
+            className="w-full bg-blue-600 text-white py-3 rounded-full font-bold hover:bg-blue-700 disabled:opacity-60">
             {creatingChild ? 'A continuar…' : 'Continuar'}
           </button>
         </form>
@@ -309,14 +309,14 @@ export default function StudyRoomEnrollPage() {
           {uncoveredDays.length > 0 && (
             <button
               onClick={() => navigate(`/client/enroll/transport?childId=${childId}`)}
-              className="w-full bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700"
+              className="w-full bg-blue-600 text-white py-3 rounded-full font-bold hover:bg-blue-700"
             >
               Inscrever no transporte
             </button>
           )}
           <Link
             to="/client/children"
-            className={uncoveredDays.length > 0 ? 'text-gray-500 text-sm hover:underline' : 'bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-700 inline-block'}
+            className={uncoveredDays.length > 0 ? 'text-gray-500 text-sm hover:underline' : 'bg-blue-600 text-white px-6 py-3 rounded-full font-bold hover:bg-blue-700 inline-block'}
           >
             {uncoveredDays.length > 0 ? 'Fazer mais tarde' : 'Ver as minhas crianças'}
           </Link>
@@ -343,7 +343,7 @@ export default function StudyRoomEnrollPage() {
           studyCenterConfig={config}
         />
 
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5">
           <h2 className="font-semibold mb-2">Observações</h2>
           <textarea
             rows={3}
@@ -367,7 +367,7 @@ export default function StudyRoomEnrollPage() {
         <button
           type="submit"
           disabled={submitting || studyDays.length === 0}
-          className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-60"
+          className="w-full bg-blue-600 text-white py-3 rounded-full font-bold hover:bg-blue-700 disabled:opacity-60"
         >
           {submitting ? 'A guardar...' : editId ? 'Guardar alterações' : 'Enviar pedido de inscrição'}
         </button>

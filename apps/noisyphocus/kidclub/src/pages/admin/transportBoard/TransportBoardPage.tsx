@@ -186,7 +186,7 @@ export default function TransportBoardPage() {
           <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-[5px] bg-gray-500" />Crianças a bordo (mais escuro, mais cheio)</span>
           <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-[18px] rounded-sm border-2 border-dashed border-amber-600" />Por combinar</span>
           <span className="inline-flex items-center gap-1.5"><i className="rounded-sm bg-amber-500 px-1 text-[0.62rem] font-bold not-italic text-white">PENDENTE</i>Inscrição por aprovar</span>
-          <span className="inline-flex items-center gap-1.5"><i className="rounded-sm bg-gray-900 px-1 text-[0.62rem] font-bold not-italic text-white">PLANO</i>Só no quadro, sem inscrição</span>
+          <span className="inline-flex items-center gap-1.5"><i className="rounded-sm bg-blue-800 px-1 text-[0.62rem] font-bold not-italic text-white">PLANO</i>Só no quadro, sem inscrição</span>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
           <div className="inline-flex" role="group" aria-label="Mostrar viaturas">

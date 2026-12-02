@@ -87,7 +87,7 @@ export default function LandingPage() {
         </p>
         <Link
           to="/login"
-          className="inline-block bg-blue-600 text-white font-semibold px-8 py-3 rounded-xl hover:bg-blue-700 transition shadow-sm text-lg"
+          className="inline-block bg-blue-600 text-white font-bold px-8 py-3 rounded-full hover:bg-blue-700 transition shadow-sm text-lg"
         >
           {pt ? '👤 Entrar / Criar conta' : '👤 Sign in / Register'}
         </Link>
@@ -137,7 +137,7 @@ export default function LandingPage() {
         </p>
         <Link
           to="/login"
-          className="inline-block bg-indigo-600 text-white font-semibold px-7 py-3 rounded-xl hover:bg-indigo-700 transition shadow-sm"
+          className="inline-block bg-indigo-600 text-white font-bold px-7 py-3 rounded-full hover:bg-indigo-700 transition shadow-sm"
         >
           {pt ? 'Criar conta grátis' : 'Create free account'}
         </Link>
