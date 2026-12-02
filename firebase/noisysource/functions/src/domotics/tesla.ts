@@ -7,7 +7,7 @@ import * as admin from "firebase-admin";
 import { requireOwner } from "../auth";
 import {
   API_BASE, CLIENT_ID, DAILY_CALL_CAP, OAUTH_STATE_TTL_MS, listDue, PARTNER_DOMAIN, REDIRECT_URIS,
-  SCOPES, TOKEN_URL, VEHICLE_DATA_ENDPOINTS, buildAuthUrl, firestoreSafe, lisbonDay, shouldReadCar, summarize, type CarSummary,
+  SCOPES, TOKEN_URL, VEHICLE_DATA_ENDPOINTS, buildAuthUrl, firestoreSafe, lisbonDay, shouldReadCar, summarize, tvCars, type CarSummary,
 } from "./teslaLogic";
 import {
   CHARGING_PER_CAR_PER_DAY, WAKES_PER_CAR_PER_DAY, buildCommand, commandOutcome, counterField, reasonText,
@@ -51,6 +51,7 @@ const STATE_DOC = "domotics_config/tesla_oauth";
 const USAGE = "domotics_tesla_usage";
 const CARS = "domotics_tesla";
 const LIST_DOC = "domotics_tesla/_list";
+const TV_DOC = "domotics_tesla/_tv";
 /** Tesla's charging history, one document per session (teslaCharging.ts), and when it was last fetched. */
 const CHARGING = "domotics_tesla_charging";
 const CHARGING_META = "domotics_tesla/_charging";
@@ -281,6 +282,9 @@ async function readCars(now: number, refresh: boolean): Promise<CarSummary[]> {
     // Asleep, or read recently: the last reading, with the current state.
     cars.push(cached ? { ...cached, state: v.state, name: v.display_name || cached.name } : summarize(v));
   }
+  // For the television's dashboard: the one Tesla document the bridge may read (teslaLogic.ts, tvCars).
+  await db().doc(TV_DOC).set(firestoreSafe({ cars: tvCars(cars), at: now }))
+    .catch(err => logger.warn("tesla: tv summary not written", (err as Error).message));
   return cars;
 }
 

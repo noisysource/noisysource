@@ -170,6 +170,9 @@ service cloud.firestore {
     // above keeps from every client.
     match /domotics_tesla/{docId} {
       allow read: if isDomoticsOwner();
+      // `_tv`: battery, range and charging per car, with no position and no VIN
+      // (teslaLogic.ts, tvCars), for the television's dashboard the bridge serves.
+      allow read: if isBridge() && docId == '_tv';
     }
     match /domotics_tesla_usage/{docId} {
       allow read: if isDomoticsOwner();

@@ -46,7 +46,8 @@ const MEDIA_URI: Record<string, string> = {
   fastForward: 'ssap://media.controls/fastForward',
 };
 
-export function createTv(config: TvConfig, store: MediaStore, macDir: string) {
+/** `dashboardUrl`: the house dashboard as the TV reaches it (the bridge's /tv), or null when the bridge doesn't know its own address. */
+export function createTv(config: TvConfig, store: MediaStore, macDir: string, dashboardUrl: string | null = null) {
   let tv: LGTVType | null = null;
   let pointer: LGTVType.SpecializedSocket | null = null;
   let idleTimer: NodeJS.Timeout | null = null;
@@ -55,7 +56,7 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string) {
   let catalogue: { inputs: TvState['inputs']; apps: TvState['apps']; at: number } = { inputs: [], apps: [], at: 0 };
   let last: TvState = {
     id: `tv:${config.id}`, name: config.name, online: false, paired: !!store.tvKey(config.id),
-    prompting: false, canWake: !!config.mac, power: 'unknown', inputs: [], apps: [],
+    prompting: false, canWake: !!config.mac, power: 'unknown', inputs: [], apps: [], dashboard: !!dashboardUrl,
   };
 
   function close() {
@@ -207,6 +208,11 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string) {
       case 'app': await ask(t, 'ssap://system.launcher/launch', { id: action.appId }); break;
       case 'channelStep': await ask(t, action.up ? 'ssap://tv/channelUp' : 'ssap://tv/channelDown'); break;
       case 'media': await ask(t, MEDIA_URI[action.action]); break;
+      case 'dashboard':
+        if (!dashboardUrl) throw new Error('the dashboard address is not set (BRIDGE_LAN_URL in bridge.env)');
+        // Opens the TV's own browser on the page; the TV must be on.
+        await ask(t, 'ssap://system.launcher/open', { target: dashboardUrl });
+        break;
       case 'button': {
         if (!pointer) pointer = await withTimeout(t.getSocket(POINTER_SOCKET), REQUEST_TIMEOUT_MS, 'pointer socket');
         pointer.send('button', { name: action.name });
