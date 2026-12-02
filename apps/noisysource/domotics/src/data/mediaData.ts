@@ -57,6 +57,8 @@ export interface MediaState {
   roombas: RoombaState[];
   cameras: CameraState[];
   liveBase: string | null;
+  /** The bridge answers WebRTC offers through the relay (live video in the hosted app). Absent on an older bridge. */
+  rtc?: boolean;
   updatedAt: number;
 }
 
@@ -109,6 +111,7 @@ export function demoMedia(): MediaState {
       { id: 'cam:quintal', name: 'Quintal', online: false, ptz: false, live: false, error: 'sem resposta na rede' },
     ],
     liveBase: null,
+    rtc: false,
     updatedAt: Date.now(),
   };
 }

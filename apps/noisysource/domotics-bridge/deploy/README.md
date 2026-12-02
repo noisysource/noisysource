@@ -302,14 +302,49 @@ What works where:
   pan/tilt.
 - **Hosted app** (`noisysource-prod-domotics.web.app`), at home or away:
   snapshots on request (the bridge puts a JPEG in `domotics_state/snap_<id>`,
-  at most one per camera every 10 s and 200 a day) and pan/tilt. No live view:
-  an `https://` page can't load go2rtc's `http://` player, the same mixed-content
-  limit as the bridge itself (`../../domotics/CLAUDE.md`, "Visibility & Access").
+  at most one per camera every 10 s and 200 a day), pan/tilt, and **live video
+  over WebRTC** (next section). go2rtc's own player still can't load there: an
+  `https://` page can't open an `http://` one, the same mixed-content limit as
+  the bridge itself (`../../domotics/CLAUDE.md`, "Visibility & Access").
 - **Privacy:** go2rtc's port 1984 has no password by default, so anyone on
   the house Wi-Fi can open the cameras through it (they can reach the cameras'
   RTSP directly anyway). To require one, add `username`/`password` under `api:`
   in `go2rtc.yaml`. Snapshots in Firestore are readable by the owner only:
   not by Atlas.
+
+### 6. Live video in the hosted app (WebRTC)
+
+Nothing more to install: it needs go2rtc running (step 5), `GO2RTC_URL` in
+`bridge.env`, and a bridge build that has it (`src/media/`, `relayRtc`). The
+app shows "Ao vivo" on a camera once the bridge publishes `rtc: true` in
+`domotics_state/media`.
+
+How it works: the browser's WebRTC offer goes to the bridge as a relay command
+(`{code: 'webrtc', value: {sdp, session}}`), the bridge hands it to go2rtc
+(`POST /api/webrtc?src=cam_<id>_sd`) and writes go2rtc's answer to
+`domotics_state/rtc_<id>` (owner only). The video then runs from go2rtc
+(port 8555, UDP or TCP) straight to the browser, encrypted; none of it goes
+through the bridge, Firestore or Tapo. Starting takes 5–20 s, because the bridge
+polls the command queue every 10 s. Limits in the bridge: one start per camera
+every 5 s, `RTC_PER_DAY` (300) a day; the app stops a video after 10 minutes
+and when it goes to the background.
+
+- **At home** the browser connects to the Pi on the LAN. Nothing to configure.
+- **Away from home** there is no relay server, so it works only when the
+  house's router and the phone's network let the two sides reach each other.
+  To give it its best chance without opening anything, write the config with
+  `node deploy/go2rtc-config.js --away` and restart go2rtc. For it to work
+  reliably, forward port 8555 (TCP and UDP) on the router to the Pi: that
+  exposes go2rtc's WebRTC port to the internet (a video still needs an answer
+  from the bridge, which only the owner's account can ask for). Renato's call;
+  not done by default. When it can't connect the app says so and snapshots
+  still work.
+- **Not verified on the real devices** (written 2026-12-01 without access to
+  the house): the Pi 1's CPU and go2rtc's 70 MB while a video plays, two
+  cameras at once, iPhone Safari in the installed app, and whether Chrome asks
+  for its "local network" permission the first time. If go2rtc is killed for
+  memory while streaming, raise `MemoryMax` in `go2rtc.service` a little (the
+  Pi has 256 MB and the bridge keeps 140).
 
 ## Afterwards
 

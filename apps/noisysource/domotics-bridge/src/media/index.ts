@@ -4,7 +4,7 @@ import { createQueue } from './net';
 import { createMediaStore } from './store';
 import { createTv, type Tv } from './lgtv';
 import { createRoomba, type Roomba } from './roomba';
-import { createCamera, go2rtcStreams, type Camera } from './tapo';
+import { createCamera, go2rtcStreams, parseRtcOffer, type Camera } from './tapo';
 import type { MediaCommand, MediaState } from './types';
 
 /**
@@ -32,6 +32,13 @@ export const snapshotDoc = (camId: string) => `domotics_state/snap_${camId}`;
 const SNAPSHOT_MIN_GAP_MS = 10_000;
 /** A hard daily ceiling on relayed snapshots: each is a ~100 kB document write. */
 const SNAPSHOTS_PER_DAY = Number(process.env.SNAPSHOTS_PER_DAY ?? 200);
+
+/** One live-view handshake per camera (`domotics_state/rtc_<id>`), overwritten each time. */
+export const rtcDoc = (camId: string) => `domotics_state/rtc_${camId}`;
+/** A live view is one handshake; a button pressed over and over must not become a stream of them. */
+const RTC_MIN_GAP_MS = 5_000;
+/** A hard daily ceiling on live views started through the relay: each is one document write. */
+const RTC_PER_DAY = Number(process.env.RTC_PER_DAY ?? 300);
 
 interface Db {
   getDoc(path: string): Promise<Record<string, unknown> | null>;
@@ -66,6 +73,9 @@ export function createMedia(opts: MediaOptions) {
   const lastSnapshotAt = new Map<string, number>();
   let snapshotDay = '';
   let snapshotsToday = 0;
+  const lastRtcAt = new Map<string, number>();
+  let rtcDay = '';
+  let rtcToday = 0;
 
   const all = (): Driver[] => [...tvs, ...roombas, ...cameras];
   const queue = (id: string) => {
@@ -80,6 +90,7 @@ export function createMedia(opts: MediaOptions) {
       roombas: roombas.map(r => r.current()),
       cameras: cameras.map(c => c.current()),
       liveBase: opts.liveBase,
+      rtc: opts.relay && !!opts.db && opts.go2rtcLocal !== null,
       updatedAt,
     };
   }
@@ -210,8 +221,45 @@ export function createMedia(opts: MediaOptions) {
     });
   }
 
+  /**
+   * Live view for the hosted app: the browser's WebRTC offer arrives as a relay
+   * command, go2rtc answers it, and the answer goes to `domotics_state/rtc_<id>`
+   * for the app to pick up. From then on the video runs between go2rtc and the
+   * browser; nothing more passes through the bridge or Firestore.
+   *
+   * A refusal the app should show (a limit, go2rtc down, the camera off) is
+   * written to the same document instead of thrown, so it reaches the app that
+   * is waiting for it rather than sitting on the command.
+   */
+  async function relayRtc(deviceId: string, commands: MediaCommand[]) {
+    if (!opts.db || !opts.relay) throw new Error('relay is off');
+    const c = camera(deviceId);
+    const offer = parseRtcOffer(commands);
+    if (!offer) throw new Error('not a WebRTC offer');
+    watchedAt = Date.now();
+    const path = rtcDoc(c.id.slice(4));
+    const answer = async (fields: Record<string, unknown>) =>
+      opts.db!.setDoc(path, { session: offer.session, at: new Date(), ...fields });
+    const day = new Date().toISOString().slice(0, 10);
+    if (day !== rtcDay) { rtcDay = day; rtcToday = 0; }
+    if (rtcToday >= RTC_PER_DAY) return answer({ error: `daily live view limit reached (${RTC_PER_DAY})` });
+    if (Date.now() - (lastRtcAt.get(c.id) ?? 0) < RTC_MIN_GAP_MS) {
+      return answer({ error: 'one live view every 5 seconds per camera' });
+    }
+    lastRtcAt.set(c.id, Date.now());
+    rtcToday++;
+    try {
+      const sdp = await c.webrtc(offer.sdp);
+      await answer({ answer: sdp });
+      console.log(`[media] ${deviceId} live view started (${rtcToday} today)`);
+    } catch (err) {
+      console.warn(`[media] ${deviceId} live view failed:`, (err as Error).message);
+      await answer({ error: (err as Error).message });
+    }
+  }
+
   return {
-    start, state, watch, owns, command, snapshot, relaySnapshot,
+    start, state, watch, owns, command, snapshot, relaySnapshot, relayRtc,
     hasCameras: () => cameras.length > 0,
   };
 }
