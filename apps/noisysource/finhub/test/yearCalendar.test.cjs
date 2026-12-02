@@ -54,13 +54,14 @@ assert.ok(financialCalendar({ from: '2026-03-01', to: '2026-03-31', today: '2026
 const subs = financialCalendar({ from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', subscriptions: [{ id: 's1', entityId: 'ns', paidByEntityId: 'hh', name: 'Figma', amount: 15, frequency: 'monthly', billingDay: 3, billingMonth: 1, active: true }, { id: 's2', entityId: 'ns', name: 'Old', amount: 9, frequency: 'monthly', billingDay: 3, billingMonth: 1, active: false }] });
 assert.deepEqual(subs.map((i) => [i.title, i.entityId]), [['Figma', 'hh']]);
 
-// The balance runs from the accounts' date: what came before is already in it.
+// The balance runs forward from the accounts' date, and backward for the movements up to it (2/12).
 const items = [
-  { key: 'a', kind: 'payslip', date: '2026-01-05', title: 'before', amount: -100, plan: false },
-  { key: 'b', kind: 'payslip', date: '2026-01-09', title: 'on the day', amount: -100, plan: false },
+  { key: 'a', kind: 'payslip', date: '2026-01-05', title: 'before', amount: -100, plan: false, actual: { transactionId: 't1' } },
+  { key: 'p', kind: 'loan', date: '2026-01-06', title: 'expected, not on this bank', amount: -4900, plan: false, projected: true },
+  { key: 'b', kind: 'bank', date: '2026-01-09', title: 'on the day', amount: -100, plan: false },
   { key: 'c', kind: 'payment_in', date: '2026-01-11', title: 'after', amount: 500, plan: false },
 ];
-assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [undefined, undefined, 1500]);
+assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [1100, undefined, 1000, 1500]);
 
 // Two people: one Social Security, one IRS and one meal-card line for the company, as the bank pays them.
 const marisa = { ...contract, id: 'ec2', workerName: 'Marisa', roleTitle: 'Admin', isOwnerIncome: false, baseGrossMonthly: 1000, mealPaymentMethod: 'none' };
@@ -167,4 +168,41 @@ console.log("ok  year calendar: pay projected from the contracts (December's tax
   assert.equal(months[0].missing, 1);
   assert.equal(months[0].outflow, 178.98);
   console.log("ok  calendar: the bank is the truth up to the last statement (missing, other movements); projected after it");
+}
+
+{
+  // 2/12: the balance comes from the statements: the latest one's closing balance, at its last line.
+  const { balanceAnchor } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+  const accounts = [{ id: 'bpi', balance: 24586.36, lastReconciledDate: '2026-01-30' }];
+  const batches = [{ id: 'dec', accountId: 'bpi', closingBalance: 16041.65 }, { id: 'jan', accountId: 'bpi', closingBalance: 1107.46 }];
+  const lines = [{ batchId: 'dec', date: '2025-12-30' }, { batchId: 'jan', date: '2026-01-02' }, { batchId: 'jan', date: '2026-01-30' }];
+  assert.deepEqual(balanceAnchor(accounts, batches, lines, []), { balance: 1107.46, asOf: '2026-01-30' });
+  assert.deepEqual(balanceAnchor([{ id: 'x', balance: 50, lastReconciledDate: '2026-01-01' }], [], [], []), { balance: 50, asOf: '2026-01-01' });
+  console.log('ok  calendar: the balance is the latest statement\'s closing balance, and runs backward over its movements');
+}
+
+{
+  // 2/12: two balances side by side: the bank's from the statements alone, and the plan's.
+  const { bankBalances, withBankAndPlan } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+  const batches = [{ id: 'dec', accountId: 'bpi', openingBalance: 7496.94, closingBalance: 16041.65 }, { id: 'jan', accountId: 'bpi', openingBalance: 16041.65, closingBalance: 15558.67 }];
+  const lines = [
+    { batchId: 'dec', accountId: 'bpi', date: '2025-12-30', amount: 8544.71, direction: 'credit' },
+    { batchId: 'jan', accountId: 'bpi', date: '2026-01-02', amount: 137.98, direction: 'debit' },
+    { batchId: 'jan', accountId: 'bpi', date: '2026-01-07', amount: 345, direction: 'debit' },
+  ];
+  const bank = bankBalances(batches, lines, ['bpi']);
+  assert.equal(bank.on('2025-12-31'), 16041.65);
+  assert.equal(bank.on('2026-01-07'), 15558.67);
+  assert.equal(bank.last, '2026-01-07');
+  const items = [
+    { key: 'loan', kind: 'loan', date: '2026-01-01', title: 'Mortgage', amount: -400, plan: false, projected: true },
+    { key: 'tx:a', kind: 'bank', date: '2026-01-02', title: 'Via Verde', amount: -137.98, plan: false },
+    { key: 'tax', kind: 'tax', date: '2026-01-07', title: 'IRS', amount: -345, expected: -300, plan: false, actual: { transactionId: 'b' } },
+    { key: 'net', kind: 'subscription', date: '2026-01-09', title: 'Home internet', amount: -126.08, plan: false, missing: true },
+    { key: 'feb', kind: 'subscription', date: '2026-02-09', title: 'Home internet', amount: -100, plan: false, projected: true },
+  ];
+  const out = withBankAndPlan(items, bank, 0);
+  assert.deepEqual(out.map((i) => i.balance), [16041.65, 15903.67, 15558.67, undefined, 15458.67]);
+  assert.deepEqual(out.map((i) => i.planBalance), [15641.65, 15503.67, 15203.67, 15077.59, 14977.59]);
+  console.log('ok  calendar: the bank\'s balance from the statements alone, beside the plan\'s');
 }

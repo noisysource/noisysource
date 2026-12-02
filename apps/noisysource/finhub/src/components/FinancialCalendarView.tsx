@@ -3,7 +3,7 @@ import { CalendarDays, ChevronDown, ChevronRight, ExternalLink, Pencil, Plane, P
 import { useTreasury } from '../contexts/TreasuryContext';
 import { formatMoney } from '../utils/financeMath';
 import { addDays, isoDay } from '../utils/clientContracts';
-import { calendarMonths, financialCalendar, perDiemOf, withBalance, type CalendarItem, type CalendarMonth, type CalendarKind, type Trip, type TripCost, type TripCostKind, type TripStatus } from '../utils/financialCalendar';
+import { balanceAnchor, bankBalances, withBankAndPlan, calendarMonths, financialCalendar, perDiemOf, withBalance, type CalendarItem, type CalendarMonth, type CalendarKind, type Trip, type TripCost, type TripCostKind, type TripStatus } from '../utils/financialCalendar';
 import { deleteTrip, newId, saveTrip, useClientContracts } from '../lib/clientContracts';
 
 interface FinancialCalendarViewProps {
@@ -34,7 +34,7 @@ const STATUSES: TripStatus[] = ['planned', 'booked', 'done', 'cancelled'];
 const daysBetween = (a: string, b: string) => Math.max(1, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1);
 
 export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ createModalOpen, onOpenCreateModal, onCloseCreateModal }) => {
-  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions, entityFilter } = useTreasury();
+  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions, entityFilter, statementBatches, statementLines } = useTreasury();
   // Whose money the balance follows: the company picked at the top of FinHub, or all of them.
   const entityId = entityFilter;
   const { contracts, handovers, daysOff, trips, error } = useClientContracts();
@@ -70,10 +70,24 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   const mine = (id?: string) => entityId === 'all' || id === entityId;
   // The accounts' balance is what they held on their last reconciliation (the opening balance,
   // until the bank statements come in): every movement after that date runs from it.
-  const startBalance = accounts.filter((a) => mine(a.entityId)).reduce((n, a) => n + (Number(a.balance) || 0), 0);
-  const reconciled = accounts.filter((a) => mine(a.entityId)).map((a) => a.lastReconciledDate).filter(Boolean).sort()[0] ?? '';
+  // From the bank statements: the latest one's closing balance, on its last day (2/12).
+  const anchor = useMemo(
+    () => balanceAnchor(accounts.filter((a) => mine(a.entityId)), statementBatches, statementLines, transactions),
+    [accounts, statementBatches, statementLines, transactions, entityId],
+  );
+  const startBalance = anchor.balance;
+  const reconciled = anchor.asOf;
+  // 2/12: where there are statements, two balances side by side: the bank's own (from the
+  // statements alone) and the plan's (what was expected). Without statements, one as before.
+  const bank = useMemo(
+    () => bankBalances(statementBatches, statementLines, accounts.filter((a) => mine(a.entityId)).map((a) => a.id)),
+    [accounts, statementBatches, statementLines, entityId],
+  );
+  const twoColumns = Boolean(bank.last) && bank.last >= from;
   // What happened between the reconciliation and the window's start counts too, even if not shown.
-  const all = withBalance(
+  const all = twoColumns
+    ? withBankAndPlan(items.filter((i) => typeof i.amount !== 'number' || mine(i.entityId)), bank, startBalance)
+    : withBalance(
     (reconciled && reconciled < from
       ? financialCalendar({ from: addDays(reconciled, 1), to, today, daysOff, trips, contracts, handovers, payslips, employmentContracts, transactions, accounts, subscriptions: recurringExpenses, loans: creditFacilities })
       : items
@@ -152,7 +166,17 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
       <div className="grid xl:grid-cols-3 gap-6">
         <section className="xl:col-span-2 space-y-3">
           {!selected && <p className={`${card} p-5 text-sm text-slate-400`}>Nothing in this window.</p>}
-          {selected && (
+          {bank.unbalanced.length > 0 && (
+        <div className="rounded-lg border border-amber-800/60 bg-amber-950/30 px-4 py-3 text-xs text-amber-200 space-y-1">
+          <p className="font-medium">Some statements don't add up: lines were lost or misread on the way in.</p>
+          {bank.unbalanced.map((u) => (
+            <p key={u.filename + u.period} className="font-mono tabular-nums">
+              {u.filename || u.period}: the lines take it to {money(u.adds)}, the bank says {money(u.closing)} ({money(u.closing - u.adds)} unaccounted for)
+            </p>
+          ))}
+        </div>
+      )}
+      {selected && (
             <MonthCard
               m={selected}
               current={selected.month === thisMonth}
@@ -272,6 +296,15 @@ const MonthCard: React.FC<{
       </div>
       {(
         <div className="px-5 pb-4">
+          {m.items.some((i) => typeof i.planBalance === 'number') && (
+            <div className="flex gap-4 pb-1 text-[10px] uppercase tracking-wide text-slate-500">
+              <span className="w-28 shrink-0" />
+              <span className="flex-1" />
+              <span className="w-24 shrink-0 text-right">amount</span>
+              <span className="w-28 shrink-0 text-right" title="The bank's own balance at the end of the day, from the statements alone; after the last statement, plus what's expected">bank</span>
+              <span className="w-28 shrink-0 text-right" title="What the balance would be if everything expected went as planned (it starts again from the bank's each month)">plan</span>
+            </div>
+          )}
           {[...byDay.entries()].map(([day, list]) => (
             <div key={day} className="flex gap-4 py-1.5 border-t border-slate-800/70">
               <p className={`w-28 shrink-0 text-xs font-mono tabular-nums pt-0.5 ${day < today ? 'text-slate-500' : 'text-slate-400'}`}>{day === today ? 'Today' : dayLabel(day)}</p>
@@ -304,6 +337,7 @@ const ItemRow: React.FC<{ i: CalendarItem; money: (n: number) => string; open: b
             {i.title}
             {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
             {i.dueDate ? <span title="The bank paid it on another day than it was due" className="text-slate-500"> · due {dayLabel(i.dueDate)}, paid {i.dueDate > i.date ? 'early' : 'late'}</span> : null}
+            {typeof i.expected === 'number' && typeof i.amount === 'number' && Math.abs(i.expected - i.amount) >= 0.01 ? <span title="What was expected; the amount on the right is what the bank shows" className="text-amber-300/80 not-italic"> · planned {money(i.expected)}</span> : null}
           </span>
         )}
         {i.actual ? (
@@ -325,6 +359,11 @@ const ItemRow: React.FC<{ i: CalendarItem; money: (n: number) => string; open: b
         {typeof i.balance === 'number' ? (
           <span className={`w-28 shrink-0 text-right font-mono tabular-nums text-xs ${i.balance < 0 ? 'text-rose-400' : 'text-slate-500'}`}>→ {money(i.balance)}</span>
         ) : typeof i.amount === 'number' ? (
+          <span className="w-28 shrink-0" />
+        ) : null}
+        {typeof i.planBalance === 'number' ? (
+          <span title="The plan's balance: what was expected, and the bank's figure for what wasn't planned" className={`w-28 shrink-0 text-right font-mono tabular-nums text-xs ${typeof i.balance === 'number' && Math.abs(i.balance - i.planBalance) >= 0.01 ? 'text-amber-300/80' : 'text-slate-600'}`}>{money(i.planBalance)}</span>
+        ) : typeof i.amount === 'number' && typeof i.expected !== 'undefined' ? (
           <span className="w-28 shrink-0" />
         ) : null}
       </div>

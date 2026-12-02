@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { balanceAnchor } from '../utils/financialCalendar';
 import {
   collection,
   deleteDoc,
@@ -545,7 +546,19 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
     [entityFilter]
   );
 
-  const filteredAccounts = useMemo(() => byEntity(accounts), [accounts, byEntity]);
+  // 2/12: an account with bank statements shows the bank's figure: its newest statement's closing
+  // balance, on that statement's last day. The stored balance stays only for accounts without any
+  // (and for the writes below, which still read the stored one).
+  const bankAccounts = useMemo(
+    () =>
+      accounts.map((a) => {
+        if (!statementBatches.some((b) => b.accountId === a.id)) return a;
+        const anchor = balanceAnchor([a], statementBatches, statementLines, []);
+        return anchor.asOf ? { ...a, balance: anchor.balance, lastReconciledDate: anchor.asOf } : a;
+      }),
+    [accounts, statementBatches, statementLines],
+  );
+  const filteredAccounts = useMemo(() => byEntity(bankAccounts), [bankAccounts, byEntity]);
   const filteredFacilities = useMemo(() => byEntity(creditFacilities), [creditFacilities, byEntity]);
   const filteredTransactions = useMemo(() => byEntity(transactions), [transactions, byEntity]);
   const filteredPayslips = useMemo(() => byEntity(payslips), [payslips, byEntity]);
@@ -4300,6 +4313,9 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
       // 5. Statements + Auto-Generated Reconciled Transactions
       let netBalanceDelta = 0;
       let latestStatementDate = account?.lastReconciledDate || '';
+      // 2/12: the bank's own figure wins: the closing balance of the newest statement, when it's
+      // newer than what the account had. An older statement (December after January) changes nothing.
+      let closingOfLatest: number | null = null;
 
       for (const stmt of statements) {
         if (!resolvedAccountId) continue;
@@ -4317,6 +4333,8 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         });
         counts.statements += 1;
+        const lastLine = stmt.lines.reduce((d, l) => (safeDateStr(l.date, today) > d ? safeDateStr(l.date, today) : d), '');
+        if (lastLine && lastLine >= latestStatementDate && Number.isFinite(Number(stmt.closingBalance)) && Number(stmt.closingBalance) !== 0) closingOfLatest = Number(stmt.closingBalance);
 
         for (let i = 0; i < stmt.lines.length; i += 175) {
           const chunk = stmt.lines.slice(i, i + 175);
@@ -4397,11 +4415,14 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (account && (Math.abs(netBalanceDelta) > 0.001 || (latestStatementDate && latestStatementDate > account.lastReconciledDate))) {
+      if (account && (closingOfLatest !== null || Math.abs(netBalanceDelta) > 0.001 || (latestStatementDate && latestStatementDate > account.lastReconciledDate))) {
         await updateDoc(doc(db, `finhub_books/${uid}/accounts`, account.id), {
-          balance: adjustAccountBalance
-            ? Number((account.balance + netBalanceDelta).toFixed(2))
-            : account.balance,
+          balance:
+            closingOfLatest !== null
+              ? Number(closingOfLatest.toFixed(2))
+              : adjustAccountBalance
+                ? Number((account.balance + netBalanceDelta).toFixed(2))
+                : account.balance,
           lastReconciledDate: latestStatementDate || account.lastReconciledDate,
           updatedAt: serverTimestamp(),
         });
@@ -4701,7 +4722,7 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
         loading,
         profile,
         entities,
-        accounts,
+        accounts: bankAccounts,
         creditFacilities,
         transactions,
         payslips,
