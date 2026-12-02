@@ -8,7 +8,7 @@ export default function AdminLayout() {
       <Header />
       <div className="flex flex-1 min-h-0">
         <Sidebar />
-        <main className="flex-1 min-h-0 overflow-y-auto p-6 bg-pink-50">
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 bg-kc-ground">
           <Outlet />
         </main>
       </div>

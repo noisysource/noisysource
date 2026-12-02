@@ -8,15 +8,66 @@ body {
   max-width: 100vw;
 }
 
+/* The KidClub look: see tailwind.config.ts. */
+@layer base {
+  body {
+    @apply bg-kc-ground text-kc-ink font-sans antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-display;
+    letter-spacing: -0.005em;
+  }
+  h1 { font-weight: 600; }
+  h2, h3 { font-weight: 500; }
+  input, select, textarea {
+    background-color: #ffffff;
+  }
+  :focus-visible {
+    outline: 2px solid #2F5D8A;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* The building blocks of the new screens. */
+  .kc-card { @apply bg-kc-card border border-kc-line rounded-2xl; }
+  .kc-btn { @apply inline-flex items-center justify-center gap-2 min-h-[44px] rounded-full bg-kc-blue px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50; }
+  .kc-btn-quiet { @apply inline-flex items-center justify-center gap-2 min-h-[44px] rounded-full border border-kc-line bg-kc-card px-5 py-2 text-sm font-bold text-kc-blue transition-colors hover:bg-kc-tint disabled:opacity-50; }
+  .kc-input { @apply w-full rounded-xl border border-kc-line bg-white px-3 py-2 text-base text-kc-ink; }
+  .kc-tile { @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px]; }
+  .kc-badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold; }
+  .kc-badge-ok { background: #E1F0E4; color: #1F5A2E; }
+  .kc-badge-wait { background: #F8EBCF; color: #6B4A05; }
+  .kc-badge-info { @apply bg-kc-tint text-kc-deep; }
+  .kc-badge-sand { background: #FBE8C6; color: #6B4A05; }
+  .kc-badge-off { @apply bg-kc-divider text-kc-text; }
+  /* A checkbox drawn as an on/off switch. */
+  .kc-switch {
+    @apply relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full transition-colors;
+    background-color: #B3C3D5;
+  }
+  .kc-switch::after {
+    content: '';
+    @apply absolute left-0.5 top-0.5 h-6 w-6 rounded-full transition-transform;
+    background-color: #ffffff;
+  }
+  .kc-switch:checked { background-color: #2F5D8A; }
+  .kc-switch:checked::after { transform: translateX(1.25rem); }
+  .kc-switch:disabled { @apply cursor-not-allowed opacity-50; }
+  /* The KidClub mark, on pages that belong to the platform and no company. */
+  .kc-mark { @apply inline-flex items-center gap-2 font-display text-xl font-semibold text-kc-deep; }
+  .kc-mark::before { content: ''; @apply h-3 w-3 rounded-full bg-kc-dot; }
+}
+
 /* Email composer (pages/admin/email): variable tags and editor content. */
 .email-var {
   display: inline-block;
   padding: 0 0.4rem;
   margin: 0 0.05rem;
   border-radius: 9999px;
-  background: #e0f2fe;
-  border: 1px solid #7dd3fc;
-  color: #075985;
+  background: #D5E3F2;
+  border: 1px solid #8FB0D3;
+  color: #1E3A5C;
   font-size: 0.85em;
   line-height: 1.5;
   white-space: nowrap;

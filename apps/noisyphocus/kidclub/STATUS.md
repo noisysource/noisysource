@@ -102,6 +102,31 @@ worktree after the merge.
 - Three older parent pages (subscription detail ×2, child page) show a closed day as cancelled with a "Restaurar"
   button that is refused with an explanation. Only the family calendar and the admin day editor show "Encerrado".
 
+## 🎨 2026-12-02: the KidClub look (calm blue), first pass — same PR #211, on dev, NOT merged
+
+Renato chose the look from mockups (canvas "KidClub UI: first direction", https://claude.ai/artifact/YEpzpZayyKoqb1EuxhtaQH):
+calm blue, tinted surfaces instead of white, round corners, Fredoka headings and Nunito text, warm wording. Decided:
+**one KidClub look for every company until a company designs its own** (per-company look: not built).
+
+- **How it reaches the whole app:** `tailwind.config.ts` re-points Tailwind's stock colours instead of touching ~2,700
+  classes: `blue`, `pink` and `indigo` are the KidClub blue, `gray` is a blue-grey, `purple` a quiet lavender, `bg-white`
+  is the card tint (`#F7FAFD`), corners are rounder. Red, green, amber, yellow keep their meaning. So **`pink-*` no longer
+  gives pink anywhere**. New code uses the named colours (`kc-blue`, `kc-deep`, `kc-ground`, `kc-card`, `kc-line`…) and
+  the blocks in `src/index.css` (`kc-card`, `kc-btn`, `kc-btn-quiet`, `kc-input`, `kc-tile`, `kc-badge-*`, `kc-switch`, `kc-mark`).
+- **Fonts are served by the app** (`@fontsource/fredoka`, `@fontsource/nunito`, imported in `main.tsx`), not from Google.
+- **Redone by hand:** the header (blue band), the admin sidebar (deep blue, plain group names: Inscrições, Festas,
+  Campos e eventos, Configuração, Dia a dia, Equipa, Definições), the parent menu plus a **bottom tab bar on phones**
+  (Início, Crianças, Pagamentos, Conta; the rest stays in the menu button), the parent home, `/explorar` (pastel service
+  tiles, "Mais em conta" on the cheapest when it's strictly cheaper than the next), `/plataforma`, Funcionalidades (switches).
+- **Everything else** only got the new colours, fonts and corners: layouts and wording are the old ones (enrolment,
+  payments, child page, calendar, every other admin page, the public landing/party/event pages, the emails).
+  The admin "Hoje" home from mockup 4 doesn't exist: `/admin` still opens the old first page.
+- **Checked:** by screenshot against invented data on a local build (landing, login, `/explorar` both steps, parent home
+  and menu at phone size, Funcionalidades, `/plataforma`, Famílias e inscrições). **Not checked on dev signed in.**
+  66 app tests pass; the 10 type errors are the ones already on `staging`.
+- **Next:** Renato looks at it on dev; then the next screens by hand (enrolment and payments first), an admin home,
+  and the public landing page per company.
+
 ## 🧪 2026-12-01: Renato tested it. Works; the UI doesn't; more test data
 
 His verdict after the morning test plan below: "functionality wise looks good, the UI is really bad". Two things done
@@ -116,8 +141,7 @@ the same evening, and one opened:
   (study room only), Festa na Lua (parties, events), Aventura Verde (camps, events), Mundo dos Pequenos (study room,
   transport). Each with its own prices on top of a copy of Arco-Íris's settings. Existing companies are never touched.
   Test companies can be deleted there (settings and the company; what families created in one stays, out of reach).
-- **Open: the UI.** Not started. Still to decide with Renato: which screens first, one KidClub look or each company's
-  own colours inside a KidClub frame, and whether parents get a platform home that isn't a company's landing page.
+- **The UI:** see 2026-12-02 above. Still to decide: whether parents get a platform home that isn't a company's landing page.
   Related and undecided: a parent's profile and children kept once at platform level, not copied company to company.
 - Not checked signed in: the sample companies button and the new `/explorar` header (tests cover the data and prices).
 

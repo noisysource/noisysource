@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/fredoka": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
     "@react-google-maps/api": "^2.20.7",
     "@tiptap/pm": "^3.31.3",
     "@tiptap/react": "^3.31.3",

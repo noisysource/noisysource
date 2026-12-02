@@ -40,32 +40,32 @@ export default function FeaturesAdminPage() {
 
   const groups: { title: string; kind: 'service' | 'backoffice' }[] = [
     { title: 'Serviços para as famílias', kind: 'service' },
-    { title: 'Administração', kind: 'backoffice' },
+    { title: 'Para a equipa', kind: 'backoffice' },
   ];
 
   return (
-    <div className="p-6 max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800">Funcionalidades</h1>
-        <p className="text-sm text-gray-500">
+        <h1 className="text-2xl text-kc-ink">Funcionalidades</h1>
+        <p className="text-sm text-kc-text mt-1">
           O que {brand.name} tem ligado. Desligar um serviço esconde-o dos menus e impede novas inscrições; o que as famílias já têm mantém-se.
         </p>
       </div>
       {error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2" role="alert">{error}</p>}
       {groups.map((g) => (
         <section key={g.kind}>
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{g.title}</h2>
+          <h2 className="text-lg text-kc-ink mb-2">{g.title}</h2>
           <div className="space-y-2">
             {FEATURE_IDS.filter((f) => FEATURES[f].kind === g.kind).map((f) => {
               const allowed = state.allowed.includes(f);
               const on = hasFeature(state, f);
               return (
-                <label key={f} className={`flex items-center gap-4 bg-white border border-gray-200 rounded-xl p-4 ${allowed ? 'cursor-pointer' : 'opacity-70'}`}>
+                <label key={f} className={`kc-card flex items-center gap-4 p-4 ${allowed ? 'cursor-pointer' : 'opacity-70'}`}>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-800">{FEATURES[f].label}</p>
+                    <p className="font-bold text-kc-ink flex flex-wrap items-center gap-2">{FEATURES[f].label}{allowed && <span className={`kc-badge ${on ? 'kc-badge-ok' : 'kc-badge-off'}`}>{on ? 'Ligado' : 'Desligado'}</span>}</p>
                     <p className="text-sm text-gray-600">{FEATURES[f].description}</p>
                     {!allowed && (
-                      <p className="text-sm text-amber-700 mt-1">
+                      <p className="text-sm mt-1 text-[#6B4A05]">
                         {FEATURES[f].ownAccounts
                           ? 'Precisa de contas próprias da empresa (pagamentos, faturação ou email). Fale com a KidClub.'
                           : 'Não incluído no plano desta empresa. Fale com a KidClub.'}
@@ -74,7 +74,8 @@ export default function FeaturesAdminPage() {
                   </div>
                   <input
                     type="checkbox"
-                    className="h-6 w-6 accent-pink-600 shrink-0"
+                    role="switch"
+                    className="kc-switch"
                     checked={on}
                     disabled={!allowed || busy !== null}
                     aria-label={FEATURES[f].label}

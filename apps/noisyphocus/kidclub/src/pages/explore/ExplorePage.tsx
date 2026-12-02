@@ -22,14 +22,21 @@ interface Company { brand: TenantBrand; features: FeatureState }
 interface Row { name: string; company: Company; note: string; oneOff: number; unit: string }
 
 const SERVICE_ICON: Record<string, string> = { transport: '🚐', study_room: '📖', parties: '🎈', camps: '🏕️', events: '🎃' };
+/** Each service has its own pastel, so a parent finds it again by colour. */
+const SERVICE_TINT: Record<string, string> = { transport: 'bg-kc-tint', study_room: 'bg-kc-sand', parties: 'bg-kc-peach', camps: 'bg-kc-mint', events: 'bg-kc-lilac' };
+/** What a parent would say, not what the feature is called in the back office. */
+const SERVICE_ASK: Record<string, string> = {
+  transport: 'Levar e trazer da escola', study_room: 'Um sítio para estudar depois das aulas', parties: 'Uma festa de anos',
+  camps: 'Para as férias da escola', events: 'Um dia diferente',
+};
 /** Where a parent continues inside the chosen company. */
 const CONTINUE_PATH: Record<string, string> = {
   transport: '/client/children', study_room: '/client/children', parties: '/client/parties/new', camps: '/client/camps', events: '/eventos',
 };
 
 const eur = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
-const card = 'bg-white rounded-2xl border border-gray-200 p-5';
-const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-base';
+const card = 'kc-card p-5';
+const input = 'kc-input mt-1';
 
 async function loadCompanies(): Promise<Company[]> {
   const snap = await getDocs(collection(db, 'tenants'));
@@ -97,40 +104,46 @@ export default function ExplorePage() {
       onChange={(e) => set(Math.max(min, Math.min(max, Math.round(Number(e.target.value)) || min)))} />
   );
 
+  const count = (s: FeatureId) => (companies ?? []).filter((c) => hasFeature(c.features, s)).length;
+  // "Mais em conta" goes to the cheapest, and only when there is something to compare it with.
+  const priced = rows?.filter((r) => r.price != null) ?? [];
+  const cheapest = priced.length > 1 && priced[0].price! < priced[1].price! ? priced[0].item.company.brand.id : null;
+
   return (
-    <div className="min-h-screen bg-gray-50 font-[Fredoka]">
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
-        {/* The platform's own header: this page belongs to no company. */}
-        <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 text-lg font-extrabold tracking-tight text-gray-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-600 text-white" aria-hidden>K</span>
-            KidClub
-          </span>
-          <Link to="/client" className="text-sm font-medium text-blue-600 hover:underline">A minha área em {here.shortName}</Link>
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">{service ? FEATURES[service].label : 'De que é que precisa?'}</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            {service ? 'Todas as empresas que têm este serviço, cada uma com o seu preço.' : 'Diga o que procura e compare todas as empresas que o fazem.'}
+    <div className="min-h-screen bg-kc-ground">
+      {/* The platform's own header: this page belongs to no company. */}
+      <div className="bg-kc-blue text-white rounded-b-3xl">
+        <div className="max-w-2xl mx-auto px-5 pt-5 pb-7">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 font-display text-xl font-semibold">
+              <span className="h-3 w-3 rounded-full bg-kc-dot" aria-hidden />
+              KidClub
+            </span>
+            <Link to="/client" className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">A minha área em {here.shortName}</Link>
+          </div>
+          <h1 className="mt-6 text-2xl sm:text-3xl">{service ? FEATURES[service].label : 'Olá! O que procura para os miúdos?'}</h1>
+          <p className="mt-1 text-sm text-blue-100">
+            {service ? 'Quem faz isto, e por quanto.' : 'Escolha um serviço e mostramos-lhe quem o faz, com o preço de cada um.'}
           </p>
         </div>
+      </div>
 
-        {loadError && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2" role="alert">Não foi possível carregar as empresas. Tente outra vez.</p>}
-        {!companies && !loadError && <p className="text-sm text-gray-500">A carregar…</p>}
+      <div className="max-w-2xl mx-auto px-4 py-5 space-y-4">
+        {loadError && <p className="text-sm text-red-700 bg-red-50 rounded-xl px-3 py-2" role="alert">Não conseguimos carregar as empresas. Tente outra vez daqui a pouco.</p>}
+        {!companies && !loadError && <p className="text-sm text-kc-text">Só um momento…</p>}
 
         {companies && !service && (
           offered.length === 0
-            ? <p className={`${card} text-sm text-gray-600`}>Ainda não há serviços disponíveis.</p>
+            ? <p className={`${card} text-sm text-kc-text`}>Ainda não há serviços por aqui. Volte em breve!</p>
             : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {offered.map((s) => (
-                  <button key={s} type="button" onClick={() => setService(s)} className={`${card} text-left hover:border-pink-400 transition-colors flex items-center gap-4`}>
-                    <span className="text-3xl" aria-hidden>{SERVICE_ICON[s]}</span>
+                  <button key={s} type="button" onClick={() => setService(s)} className={`${card} text-left hover:border-kc-blue transition-colors flex items-center gap-4`}>
+                    <span className={`kc-tile h-14 w-14 text-3xl ${SERVICE_TINT[s]}`} aria-hidden>{SERVICE_ICON[s]}</span>
                     <span className="min-w-0">
-                      <span className="block font-semibold text-gray-800">{FEATURES[s].label}</span>
-                      <span className="block text-xs text-gray-500">
-                        {companies.filter((c) => hasFeature(c.features, s)).length === 1 ? '1 empresa' : `${companies.filter((c) => hasFeature(c.features, s)).length} empresas`}
-                      </span>
+                      <span className="block font-display text-lg font-medium text-kc-ink">{FEATURES[s].label}</span>
+                      <span className="block text-sm text-kc-text">{SERVICE_ASK[s]}</span>
+                      <span className="mt-1 block text-xs font-bold text-kc-blue">{count(s) === 1 ? '1 empresa' : `${count(s)} empresas`}</span>
                     </span>
                   </button>
                 ))}
@@ -140,14 +153,14 @@ export default function ExplorePage() {
 
         {service && (
           <>
-            <button type="button" onClick={() => { setService(null); setRows(null); }} className="text-sm font-medium text-blue-600 hover:underline">← Outro serviço</button>
+            <button type="button" onClick={() => { setService(null); setRows(null); }} className="text-sm font-bold text-kc-blue hover:underline">← Escolher outro serviço</button>
 
             {(service === 'transport' || service === 'study_room') && (
               <div className={`${card} grid gap-4 sm:grid-cols-3`}>
-                <label className="text-sm text-gray-700">Crianças{number(children, setChildren, 1, 6)}</label>
-                <label className="text-sm text-gray-700">Dias por semana{number(daysPerWeek, setDaysPerWeek, 1, 5)}</label>
+                <label className="text-sm font-bold text-kc-text">Quantas crianças?{number(children, setChildren, 1, 6)}</label>
+                <label className="text-sm font-bold text-kc-text">Dias por semana{number(daysPerWeek, setDaysPerWeek, 1, 5)}</label>
                 {service === 'transport' && (
-                  <label className="text-sm text-gray-700">Viagens por dia
+                  <label className="text-sm font-bold text-kc-text">Viagens por dia
                     <select className={input} value={tripsPerDay} onChange={(e) => setTripsPerDay(Number(e.target.value) === 1 ? 1 : 2)}>
                       <option value={2}>Ida e volta</option>
                       <option value={1}>Só uma (ida ou volta)</option>
@@ -157,35 +170,39 @@ export default function ExplorePage() {
               </div>
             )}
 
-            {!rows && <p className="text-sm text-gray-500">A calcular preços…</p>}
-            {rows?.length === 0 && <p className={`${card} text-sm text-gray-600`}>Nenhuma empresa tem este serviço de momento.</p>}
+            {!rows && <p className="text-sm text-kc-text">A fazer as contas…</p>}
+            {rows?.length === 0 && <p className={`${card} text-sm text-kc-text`}>De momento ninguém tem este serviço.</p>}
             <div className="space-y-3">
               {rows?.map(({ item, price }) => {
                 const { brand } = item.company;
                 return (
                   <div key={brand.id} className={card}>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-gray-800 flex flex-wrap items-center gap-2">
-                          {brand.name}
-                          {brand.demo && <span className="text-xs font-medium bg-amber-100 text-amber-900 rounded-full px-2 py-0.5">Teste</span>}
-                        </p>
-                        {brand.city && <p className="text-sm text-gray-500">{brand.city}</p>}
-                        {brand.description && <p className="text-sm text-gray-600 mt-1">{brand.description}</p>}
-                        <p className="text-xs text-gray-500 mt-1">{item.note}</p>
+                      <div className="flex min-w-0 gap-3">
+                        <span className={`kc-tile font-display text-lg font-semibold text-kc-deep ${SERVICE_TINT[service]}`} aria-hidden>{brand.name.charAt(0).toUpperCase()}</span>
+                        <div className="min-w-0">
+                          <p className="font-display text-lg font-medium text-kc-ink flex flex-wrap items-center gap-2">
+                            {brand.name}
+                            {cheapest === brand.id && <span className="kc-badge kc-badge-sand">Mais em conta</span>}
+                            {brand.demo && <span className="kc-badge kc-badge-off">Teste</span>}
+                          </p>
+                          {brand.city && <p className="text-sm text-kc-text">{brand.city}</p>}
+                          {brand.description && <p className="text-sm text-kc-text mt-1">{brand.description}</p>}
+                          <p className="text-xs text-gray-500 mt-1">{item.note}</p>
+                        </div>
                       </div>
                       <div className="sm:text-right shrink-0">
                         {price == null
-                          ? <p className="text-base font-semibold text-gray-600">Preço na empresa</p>
+                          ? <p className="text-base font-bold text-kc-text">Preço na empresa</p>
                           : item.unit.startsWith('+')
-                            ? <p><span className="text-sm text-gray-500">desde </span><span className="text-2xl font-bold text-gray-900">{eur(price)}</span><span className="text-sm text-gray-500"> + IVA</span></p>
-                            : <p><span className="text-2xl font-bold text-gray-900">{eur(price)}</span><span className="text-sm text-gray-500"> {item.unit}</span></p>}
+                            ? <p><span className="text-sm text-kc-text">desde </span><span className="font-display text-2xl font-semibold text-kc-ink">{eur(price)}</span><span className="text-sm text-kc-text"> + IVA</span></p>
+                            : <p><span className="font-display text-2xl font-semibold text-kc-ink">{eur(price)}</span><span className="text-sm text-kc-text"> {item.unit}</span></p>}
                         {item.oneOff > 0 && <p className="text-xs text-gray-500">+ {eur(item.oneOff)} uma vez (inscrição e seguro)</p>}
                       </div>
                     </div>
                     <div className="mt-4 flex justify-end">
-                      <a href={tenantHrefFromHere(brand.id, CONTINUE_PATH[service])} className="inline-flex items-center justify-center min-h-[44px] bg-pink-600 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-pink-700">
-                        Continuar em {brand.shortName}
+                      <a href={tenantHrefFromHere(brand.id, CONTINUE_PATH[service])} className="kc-btn w-full sm:w-auto">
+                        Continuar com {brand.shortName}
                       </a>
                     </div>
                   </div>
@@ -193,10 +210,10 @@ export default function ExplorePage() {
               })}
             </div>
             {rows && rows.length > 0 && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 px-1">
                 A ordem é igual para todas as empresas: primeiro as que têm preço, da mais barata para a mais cara.
                 {(service === 'transport' || service === 'study_room') && ' Preços com IVA, antes de descontos (irmãos, várias viagens); cada empresa confirma a inscrição e o valor.'}
-                {' '}Ao continuar numa empresa, pode usar os dados que já deu a outra.
+                {' '}Ao continuar com uma empresa, pode usar os dados que já deu a outra.
               </p>
             )}
           </>

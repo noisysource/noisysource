@@ -429,7 +429,7 @@ export default function ChildDetailPage() {
         {/* Right Column - Summary */}
         <div className="space-y-6">
           {/* Monthly Cost Summary */}
-          <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-6 rounded-lg shadow-lg">
+          <div className="bg-kc-blue text-white p-6 rounded-3xl">
             <h3 className="text-lg font-semibold mb-4">Monthly Cost</h3>
             <div className="text-3xl font-bold">€{totalMonthlyCost.toFixed(2)}</div>
             <div className="text-sm opacity-90 mt-2">

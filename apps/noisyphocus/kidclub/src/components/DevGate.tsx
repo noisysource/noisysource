@@ -36,7 +36,7 @@ export default function DevGate({ children }: { children: React.ReactNode }) {
     }
 
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center font-[Fredoka]">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="bg-white rounded-2xl shadow-lg p-10 w-80 text-center space-y-5">
           <div className="text-4xl">🌈</div>
           <div>

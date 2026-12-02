@@ -26,8 +26,8 @@ import { SAMPLE_COMPANIES, SAMPLE_CONFIG, sampleConfig } from './sampleCompanies
 /** The settings documents a new company starts with, copied from Arco-Íris. */
 const STARTING_CONFIG = ['featureFlags', 'studyCenter', 'transportation', 'discounts', 'party', 'schoolCalendar'];
 
-const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm';
-const button = 'text-sm font-medium px-3 py-2 rounded-lg border';
+const input = 'kc-input text-sm';
+const button = 'inline-flex items-center justify-center text-sm font-bold px-4 py-2 rounded-full border transition-colors';
 
 const messageOf = (e: unknown) => {
   const code = (e as { code?: string })?.code ?? '';
@@ -142,21 +142,22 @@ export default function CompaniesPage() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 font-[Fredoka]">
+    <div className="min-h-screen bg-kc-ground">
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Empresas</h1>
-            <p className="text-sm text-gray-500">As empresas que usam a plataforma. Cada uma tem os seus dados, separados das outras.</p>
+            <span className="kc-mark">KidClub</span>
+            <h1 className="text-2xl text-kc-ink mt-3">Empresas</h1>
+            <p className="text-sm text-kc-text">Quem usa a KidClub. Cada empresa tem os seus dados, separados das outras.</p>
           </div>
-          <Link to="/admin" className={`${button} border-gray-300 text-gray-700 bg-white`}>Voltar à administração</Link>
+          <Link to="/admin" className={`${button} border-kc-line text-kc-blue bg-kc-card hover:bg-kc-tint`}>Voltar à administração</Link>
         </div>
 
         {error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2" role="alert">{error}</p>}
         {notice && <p className="text-sm text-green-800 bg-green-50 rounded-lg px-3 py-2">{notice}</p>}
 
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
-          <h2 className="font-semibold text-gray-800">Nova empresa de teste</h2>
+        <section className="kc-card p-5 space-y-3">
+          <h2 className="text-lg text-kc-ink">Nova empresa de teste</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm text-gray-700 sm:col-span-1">Nome
               <input className={`${input} mt-1`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="ex. Girassol Kids" />
@@ -177,19 +178,19 @@ export default function CompaniesPage() {
             Começa com as definições do {ARCOIRIS_BRAND.shortName} (preços, serviços ligados, calendário escolar) e sem famílias.
             Não emite faturas, não recebe pagamentos nem envia emails: essas contas são do {ARCOIRIS_BRAND.shortName}.
           </p>
-          <button type="button" disabled={busy || !isTenantId(id) || idTaken} onClick={create} className={`${button} bg-pink-600 border-pink-600 text-white disabled:opacity-40`}>
+          <button type="button" disabled={busy || !isTenantId(id) || idTaken} onClick={create} className={`${button} bg-kc-blue border-kc-blue text-white hover:bg-blue-700 disabled:opacity-40`}>
             {busy ? 'A criar…' : 'Criar empresa'}
           </button>
         </section>
 
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
-          <h2 className="font-semibold text-gray-800">Empresas de exemplo</h2>
+        <section className="kc-card p-5 space-y-3">
+          <h2 className="text-lg text-kc-ink">Empresas de exemplo</h2>
           <p className="text-sm text-gray-600">
             {SAMPLE_COMPANIES.length} empresas inventadas para testar: umas com todos os serviços, outras só com um, com preços diferentes,
             uma sem preço publicado e uma com um serviço desligado. Ficam marcadas como “Teste”. As que já existirem não são alteradas.
           </p>
           <p className="text-xs text-gray-500">{SAMPLE_COMPANIES.map((c) => c.name).join(' · ')}</p>
-          <button type="button" disabled={busy} onClick={createSamples} className={`${button} bg-pink-600 border-pink-600 text-white disabled:opacity-40`}>
+          <button type="button" disabled={busy} onClick={createSamples} className={`${button} bg-kc-blue border-kc-blue text-white hover:bg-blue-700 disabled:opacity-40`}>
             {busy ? 'A criar…' : 'Criar empresas de exemplo'}
           </button>
         </section>
@@ -202,11 +203,11 @@ export default function CompaniesPage() {
           {companies?.map((c) => (
             <CompanyCard key={c.id} brand={c} current={TENANT_ID === c.id}>
               <AllowedFeatures state={features[c.id]} hasOwnAccounts={false} busy={busy} onSave={(list) => saveAllowed(c, list)} />
-              <div className="flex flex-wrap gap-2 items-end pt-3 border-t border-gray-100">
+              <div className="flex flex-wrap gap-2 items-end pt-3 border-t border-kc-divider">
                 <label className="text-sm text-gray-700 flex-1 min-w-[200px]">Tornar administrador (email)
                   <input className={`${input} mt-1`} type="email" value={adminEmail[c.id] ?? ''} onChange={(e) => setAdminEmail((old) => ({ ...old, [c.id]: e.target.value }))} placeholder="pessoa@exemplo.pt" />
                 </label>
-                <button type="button" disabled={busy} onClick={() => addAdmin(c)} className={`${button} border-gray-300 text-gray-700 bg-white`}>Adicionar</button>
+                <button type="button" disabled={busy} onClick={() => addAdmin(c)} className={`${button} border-kc-line text-kc-blue bg-kc-card hover:bg-kc-tint`}>Adicionar</button>
                 <button type="button" disabled={busy} onClick={() => setActive(c, !c.active)} className={`${button} ${c.active ? 'border-red-200 text-red-700' : 'border-green-300 text-green-800'} bg-white`}>
                   {c.active ? 'Desligar' : 'Reativar'}
                 </button>
@@ -226,14 +227,14 @@ export default function CompaniesPage() {
 
 function CompanyCard({ brand, current, note, children }: { brand: TenantBrand; current: boolean; note?: string; children?: React.ReactNode }) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
+    <div className="kc-card p-5 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-gray-800 flex flex-wrap items-center gap-2">
+          <p className="font-display text-lg font-medium text-kc-ink flex flex-wrap items-center gap-2">
             {brand.name}
-            {brand.demo && <span className="text-xs font-medium bg-amber-100 text-amber-900 rounded-full px-2 py-0.5">Teste</span>}
-            {!brand.active && <span className="text-xs font-medium bg-gray-200 text-gray-700 rounded-full px-2 py-0.5">Desligada</span>}
-            {current && <span className="text-xs font-medium bg-blue-100 text-blue-800 rounded-full px-2 py-0.5">Aberta neste separador</span>}
+            {brand.demo && <span className="kc-badge kc-badge-sand">Teste</span>}
+            {!brand.active && <span className="kc-badge kc-badge-off">Desligada</span>}
+            {current && <span className="kc-badge kc-badge-info">Aberta neste separador</span>}
           </p>
           <p className="text-sm text-gray-500 break-all">{[brand.city, brand.email, `?empresa=${brand.id}`].filter(Boolean).join(' · ')}</p>
           {brand.description && <p className="text-sm text-gray-600 mt-1">{brand.description}</p>}
@@ -241,8 +242,8 @@ function CompanyCard({ brand, current, note, children }: { brand: TenantBrand; c
         </div>
         {brand.active && (
           <div className="flex gap-2">
-            <a href={tenantHref(brand.id)} className={`${button} border-gray-300 text-gray-700 bg-white`}>Abrir</a>
-            <a href={tenantHref(brand.id, '/admin')} className={`${button} border-purple-200 text-purple-700 bg-purple-50`}>Administração</a>
+            <a href={tenantHref(brand.id)} className={`${button} border-kc-line text-kc-blue bg-kc-card hover:bg-kc-tint`}>Abrir</a>
+            <a href={tenantHref(brand.id, '/admin')} className={`${button} border-kc-tint text-kc-deep bg-kc-tint hover:brightness-95`}>Administração</a>
           </div>
         )}
       </div>
@@ -261,7 +262,7 @@ function AllowedFeatures({ state, hasOwnAccounts, busy, onSave }: {
   const dirty = draft !== null && (draft.length !== state.allowed.length || draft.some((f) => !state.allowed.includes(f)));
   const toggle = (f: FeatureId, on: boolean) => setDraft(FEATURE_IDS.filter((x) => (x === f ? on : allowed.includes(x))));
   return (
-    <details className="pt-3 border-t border-gray-100" open={dirty}>
+    <details className="pt-3 border-t border-kc-divider" open={dirty}>
       <summary className="text-sm font-medium text-gray-700 cursor-pointer">
         Funcionalidades permitidas ({state.allowed.length} de {FEATURE_IDS.length}; {state.on.length} ligadas pela empresa)
       </summary>
@@ -269,7 +270,7 @@ function AllowedFeatures({ state, hasOwnAccounts, busy, onSave }: {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-gray-500">Começar por um plano:</span>
           {PLAN_IDS.map((p) => (
-            <button key={p} type="button" onClick={() => setDraft(planFeatures(p, hasOwnAccounts))} className="px-2.5 py-1 rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+            <button key={p} type="button" onClick={() => setDraft(planFeatures(p, hasOwnAccounts))} className="px-3 py-1 rounded-full border border-kc-line bg-kc-card font-bold text-kc-blue hover:bg-kc-tint">
               {PLANS[p].label}
             </button>
           ))}
@@ -286,8 +287,8 @@ function AllowedFeatures({ state, hasOwnAccounts, busy, onSave }: {
           })}
         </div>
         <div className="flex gap-2">
-          <button type="button" disabled={!dirty || busy} onClick={() => { onSave(allowed); setDraft(null); }} className={`${button} bg-pink-600 border-pink-600 text-white disabled:opacity-40`}>Guardar</button>
-          {dirty && <button type="button" onClick={() => setDraft(null)} className={`${button} border-gray-300 text-gray-700 bg-white`}>Desfazer</button>}
+          <button type="button" disabled={!dirty || busy} onClick={() => { onSave(allowed); setDraft(null); }} className={`${button} bg-kc-blue border-kc-blue text-white hover:bg-blue-700 disabled:opacity-40`}>Guardar</button>
+          {dirty && <button type="button" onClick={() => setDraft(null)} className={`${button} border-kc-line text-kc-blue bg-kc-card hover:bg-kc-tint`}>Desfazer</button>}
         </div>
       </div>
     </details>

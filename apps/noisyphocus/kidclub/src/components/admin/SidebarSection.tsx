@@ -15,16 +15,16 @@ export default function SidebarSection({ title, children, defaultOpen = false }:
     <div>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex justify-between items-center px-3 py-2 text-left text-md font-bold text-pink-600 hover:bg-pink-50 rounded"
+        className="w-full flex justify-between items-center px-3 py-1.5 text-left text-sm font-bold text-[#A9BDD3] hover:text-white rounded-xl"
       >
         <span>{title}</span>
         <ChevronDownIcon
-          className={`w-5 h-5 transform transition-transform ${
+          className={`w-4 h-4 transform transition-transform ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
       </button>
-      {isOpen && <div className="pl-4 mt-2 space-y-2">{children}</div>}
+      {isOpen && <div className="mt-1 space-y-1">{children}</div>}
     </div>
   );
 }

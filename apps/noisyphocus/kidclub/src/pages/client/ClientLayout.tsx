@@ -110,7 +110,7 @@ export default function ClientLayout() {
       <Header onMenuClick={() => setSidebarOpen(true)} />
       <div className="flex flex-1 min-h-0">
         <ClientSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 bg-gray-50">
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden p-4 pb-24 md:p-6 md:pb-6 bg-kc-ground">
           <Outlet />
         </main>
       </div>

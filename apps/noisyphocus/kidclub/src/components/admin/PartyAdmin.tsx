@@ -214,7 +214,7 @@ export default function PartyAdminPanel() {
   );
 
   return (
-    <div className="p-6 max-w-6xl mx-auto font-[Fredoka] bg-gray-50 min-h-screen">
+    <div className="p-6 max-w-6xl mx-auto bg-gray-50 min-h-screen">
       <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-8 gap-4">
         <h1 className="text-3xl font-bold text-gray-900">🎈 Gestão de Festas</h1>
         <div className="flex items-center">
