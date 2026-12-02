@@ -67,6 +67,10 @@ export interface CalendarItem {
   balance?: number;
   /** When it was due, if the bank paid it on another day (1/12): `date` is the day it was paid. */
   dueDate?: string;
+  /** What was expected, when the bank paid it (2/12): `amount` is then what the bank shows. */
+  expected?: number;
+  /** The plan's running balance (2/12): the planned amounts, and the bank's for what wasn't planned. */
+  planBalance?: number;
   /** The real bank movement it turned out to be (once the statements are in): its date and amount win. */
   actual?: { transactionId: string; date: string; amount: number; description: string; link: string };
   /** What a summed line is made of (one payment the bank makes for several people): shown when it's opened. */
@@ -338,7 +342,7 @@ export const withActuals = (
     const near = found.get(i.key);
     if (near) {
       const amount = signed(near);
-      return { ...i, date: near.date, ...(near.date !== i.date ? { dueDate: i.date } : {}), amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount, description: near.description, link: near.driveWebViewLink ?? '' } };
+      return { ...i, date: near.date, ...(near.date !== i.date ? { dueDate: i.date } : {}), expected: i.amount, amount, projected: false, missing: false, actual: { transactionId: near.id, date: near.date, amount, description: near.description, link: near.driveWebViewLink ?? '' } };
     }
     const until = i.entityId ? covered.get(i.entityId) : coveredAll;
     return until && i.date <= until ? { ...expected(i), missing: true } : expected(i);
@@ -373,6 +377,91 @@ export const withBalance = (items: readonly CalendarItem[], start: number, asOf 
     if (!counts(i) || (asOf && i.date <= asOf)) return i;
     balance = Math.round((balance + (i.amount ?? 0)) * 100) / 100;
     return { ...i, balance };
+  });
+};
+
+type Line = { batchId: string; accountId: string; date: string; amount: number; direction: string };
+type Batch = { id: string; accountId: string; openingBalance: number; closingBalance: number; filename?: string; statementPeriod?: string };
+
+/**
+ * The bank's own balance at the end of each day, from the statements alone (2/12): each statement's
+ * opening balance plus its lines. Nothing FinHub expected or matched goes into it. `on(day)` is the
+ * sum over the accounts whose statements reach that day (undefined before the first and after the
+ * last); `last` is the last day a statement shows.
+ */
+export const bankBalances = (batches: readonly Batch[], lines: readonly Line[], accountIds: readonly string[]) => {
+  const per = accountIds.map((accountId) => {
+    const own = batches.filter((b) => b.accountId === accountId);
+    const days: { date: string; balance: number }[] = [];
+    let first = '';
+    for (const b of own) {
+      const ls = lines.filter((l) => l.batchId === b.id).sort((x, y) => x.date.localeCompare(y.date));
+      if (!ls.length) continue;
+      let run = Number(b.openingBalance) || 0;
+      if (!first || ls[0].date < first) first = ls[0].date;
+      for (const l of ls) {
+        run = Math.round((run + (l.direction === 'credit' ? 1 : -1) * Math.abs(Number(l.amount) || 0)) * 100) / 100;
+        days.push({ date: l.date, balance: run });
+      }
+    }
+    // By date; on a day two statements both show (an overlap), the later statement's figure wins.
+    days.sort((x, y) => x.date.localeCompare(y.date));
+    const earliest = own.filter((b) => lines.some((l) => l.batchId === b.id)).sort((x, y) => (lines.filter((l) => l.batchId === x.id).map((l) => l.date).sort()[0] ?? '').localeCompare(lines.filter((l) => l.batchId === y.id).map((l) => l.date).sort()[0] ?? ''))[0];
+    return { first, days, last: days.length ? days[days.length - 1].date : '', opening: Number(earliest?.openingBalance) || 0 };
+  }).filter((a) => a.days.length);
+  const last = per.map((a) => a.last).sort()[0] ?? '';
+  const first = per.map((a) => a.first).sort().pop() ?? '';
+  const opening = Math.round(per.reduce((n, a) => n + a.opening, 0) * 100) / 100;
+  // A statement whose lines don't add up to its own closing balance lost or misread some lines.
+  const mine = new Set(accountIds);
+  const unbalanced = batches
+    .filter((b) => mine.has(b.accountId) && lines.some((l) => l.batchId === b.id))
+    .map((b) => {
+      const sum = lines.filter((l) => l.batchId === b.id).reduce((n, l) => n + (l.direction === 'credit' ? 1 : -1) * Math.abs(Number(l.amount) || 0), 0);
+      const adds = Math.round(((Number(b.openingBalance) || 0) + sum) * 100) / 100;
+      return { filename: b.filename ?? '', period: b.statementPeriod ?? '', adds, closing: Number(b.closingBalance) || 0 };
+    })
+    .filter((x) => Math.abs(x.adds - x.closing) >= 0.01);
+  const on = (day: string): number | undefined => {
+    if (!per.length || day > last) return undefined;
+    if (day < first) return day >= addDays(first, -31) ? opening : undefined;
+    return Math.round(per.reduce((n, a) => n + ([...a.days].reverse().find((d) => d.date <= day)?.balance ?? 0), 0) * 100) / 100;
+  };
+  return { on, first, last, opening, unbalanced };
+};
+
+/**
+ * Two running balances side by side (2/12). `balance`: the bank's, at the end of the day, on the
+ * day's last row, up to the last statement; after it, that figure plus what's expected. `planBalance`:
+ * from the bank's balance the day before the first item, the planned amounts as planned (even when
+ * the bank showed another amount, or nothing), and the bank's for movements nobody planned.
+ */
+export const withBankAndPlan = (items: readonly CalendarItem[], bank: ReturnType<typeof bankBalances>, fallbackStart: number): CalendarItem[] => {
+  const money = (i: CalendarItem) => typeof i.amount === 'number' && !i.plan;
+  const firstDay = items.find(money)?.date ?? '';
+  let plan = (firstDay ? bank.on(addDays(firstDay, -1)) : undefined) ?? fallbackStart;
+  let month = '';
+  let after = bank.last ? bank.on(bank.last) ?? fallbackStart : fallbackStart;
+  const lastOfDay = new Map<string, string>();
+  for (const i of items) if (money(i) && !i.missing) lastOfDay.set(i.date, i.key);
+  return items.map((i) => {
+    if (!money(i)) return i;
+    // Each month the plan starts again from what the bank held, so a gap shows in the month it opens.
+    if (i.date.slice(0, 7) !== month) {
+      month = i.date.slice(0, 7);
+      const held = bank.on(addDays(`${month}-01`, -1));
+      if (held !== undefined) plan = held;
+    }
+    plan = Math.round((plan + (i.kind === 'bank' ? (i.amount ?? 0) : (i.expected ?? i.amount ?? 0))) * 100) / 100;
+    let balance: number | undefined;
+    if (!i.missing) {
+      if (bank.last && i.date <= bank.last) balance = lastOfDay.get(i.date) === i.key ? bank.on(i.date) : undefined;
+      else {
+        after = Math.round((after + (i.amount ?? 0)) * 100) / 100;
+        balance = after;
+      }
+    }
+    return { ...i, balance, planBalance: plan };
   });
 };
 
