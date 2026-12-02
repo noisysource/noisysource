@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { balanceAnchor } from '../utils/financialCalendar';
 import {
   collection,
   deleteDoc,
@@ -545,7 +546,19 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
     [entityFilter]
   );
 
-  const filteredAccounts = useMemo(() => byEntity(accounts), [accounts, byEntity]);
+  // 2/12: an account with bank statements shows the bank's figure: its newest statement's closing
+  // balance, on that statement's last day. The stored balance stays only for accounts without any
+  // (and for the writes below, which still read the stored one).
+  const bankAccounts = useMemo(
+    () =>
+      accounts.map((a) => {
+        if (!statementBatches.some((b) => b.accountId === a.id)) return a;
+        const anchor = balanceAnchor([a], statementBatches, statementLines, []);
+        return anchor.asOf ? { ...a, balance: anchor.balance, lastReconciledDate: anchor.asOf } : a;
+      }),
+    [accounts, statementBatches, statementLines],
+  );
+  const filteredAccounts = useMemo(() => byEntity(bankAccounts), [bankAccounts, byEntity]);
   const filteredFacilities = useMemo(() => byEntity(creditFacilities), [creditFacilities, byEntity]);
   const filteredTransactions = useMemo(() => byEntity(transactions), [transactions, byEntity]);
   const filteredPayslips = useMemo(() => byEntity(payslips), [payslips, byEntity]);
@@ -4709,7 +4722,7 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
         loading,
         profile,
         entities,
-        accounts,
+        accounts: bankAccounts,
         creditFacilities,
         transactions,
         payslips,
