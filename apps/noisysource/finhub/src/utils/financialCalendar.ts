@@ -350,16 +350,54 @@ export const withActuals = (
 };
 
 /**
- * The balance after each movement, in date order. `start` is what the accounts held on `asOf`
- * (their last reconciliation): movements on or before it are already in it, so they get none.
+ * The balance after each movement, in date order. `start` is what the accounts held at the end of
+ * `asOf`: movements after it run forward from it; those on or before it (the statements' own
+ * movements) run backward from it, so their balance is the bank's (2/12).
  */
 export const withBalance = (items: readonly CalendarItem[], start: number, asOf = ''): CalendarItem[] => {
+  const counts = (i: CalendarItem) => typeof i.amount === 'number' && !i.missing;
+  const out = [...items];
+  let back = start;
+  for (let k = out.length - 1; k >= 0; k--) {
+    const i = out[k];
+    if (!counts(i) || i.date > asOf) continue;
+    out[k] = { ...i, balance: back };
+    back = Math.round((back - (i.amount ?? 0)) * 100) / 100;
+  }
   let balance = start;
-  return items.map((i) => {
-    if (typeof i.amount !== 'number' || i.date <= asOf || i.missing) return i;
-    balance = Math.round((balance + i.amount) * 100) / 100;
+  return out.map((i) => {
+    if (!counts(i) || i.date <= asOf) return i;
+    balance = Math.round((balance + (i.amount ?? 0)) * 100) / 100;
     return { ...i, balance };
   });
+};
+
+/**
+ * What the accounts held, and on which day, from the bank statements themselves (2/12): each
+ * account's latest statement closes at its last line's date with its closing balance; an account
+ * with none uses its own balance and reconciliation date. Accounts on different days are brought
+ * to the latest of them with their movements in between.
+ */
+export const balanceAnchor = (
+  accounts: readonly { id: string; balance: number; lastReconciledDate?: string }[],
+  batches: readonly { id: string; accountId: string; closingBalance: number }[],
+  lines: readonly { batchId: string; date: string }[],
+  txs: readonly LedgerTransaction[],
+): { balance: number; asOf: string } => {
+  const lastLine = new Map<string, string>();
+  for (const l of lines) if (l.date > (lastLine.get(l.batchId) ?? '')) lastLine.set(l.batchId, l.date);
+  const each = accounts.map((a) => {
+    const latest = batches
+      .filter((b) => b.accountId === a.id && lastLine.has(b.id))
+      .sort((x, y) => (lastLine.get(y.id) ?? '').localeCompare(lastLine.get(x.id) ?? ''))[0];
+    return latest
+      ? { id: a.id, balance: Number(latest.closingBalance) || 0, asOf: lastLine.get(latest.id) ?? '' }
+      : { id: a.id, balance: Number(a.balance) || 0, asOf: a.lastReconciledDate ?? '' };
+  });
+  const asOf = each.map((e) => e.asOf).filter(Boolean).sort().pop() ?? '';
+  const signed = (t: LedgerTransaction) => (t.type === 'income' ? Math.abs(Number(t.amount)) : -Math.abs(Number(t.amount)));
+  const balance = each.reduce((n, e) => n + e.balance + txs.filter((t) => t.accountId === e.id && t.date > e.asOf && t.date <= asOf).reduce((m, t) => m + signed(t), 0), 0);
+  return { balance: Math.round(balance * 100) / 100, asOf };
 };
 
 // ── Plans Atlas proposes ("I'm off 22 Dec to 2 Jan", "a trip to Brussels 9–11 Dec") ──

@@ -3,7 +3,7 @@ import { CalendarDays, ChevronDown, ChevronRight, ExternalLink, Pencil, Plane, P
 import { useTreasury } from '../contexts/TreasuryContext';
 import { formatMoney } from '../utils/financeMath';
 import { addDays, isoDay } from '../utils/clientContracts';
-import { calendarMonths, financialCalendar, perDiemOf, withBalance, type CalendarItem, type CalendarMonth, type CalendarKind, type Trip, type TripCost, type TripCostKind, type TripStatus } from '../utils/financialCalendar';
+import { balanceAnchor, calendarMonths, financialCalendar, perDiemOf, withBalance, type CalendarItem, type CalendarMonth, type CalendarKind, type Trip, type TripCost, type TripCostKind, type TripStatus } from '../utils/financialCalendar';
 import { deleteTrip, newId, saveTrip, useClientContracts } from '../lib/clientContracts';
 
 interface FinancialCalendarViewProps {
@@ -34,7 +34,7 @@ const STATUSES: TripStatus[] = ['planned', 'booked', 'done', 'cancelled'];
 const daysBetween = (a: string, b: string) => Math.max(1, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1);
 
 export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ createModalOpen, onOpenCreateModal, onCloseCreateModal }) => {
-  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions, entityFilter } = useTreasury();
+  const { entities, accounts, currencyCode, pushToast, payslips, recurringExpenses, creditFacilities, employmentContracts, transactions, entityFilter, statementBatches, statementLines } = useTreasury();
   // Whose money the balance follows: the company picked at the top of FinHub, or all of them.
   const entityId = entityFilter;
   const { contracts, handovers, daysOff, trips, error } = useClientContracts();
@@ -70,8 +70,13 @@ export const FinancialCalendarView: React.FC<FinancialCalendarViewProps> = ({ cr
   const mine = (id?: string) => entityId === 'all' || id === entityId;
   // The accounts' balance is what they held on their last reconciliation (the opening balance,
   // until the bank statements come in): every movement after that date runs from it.
-  const startBalance = accounts.filter((a) => mine(a.entityId)).reduce((n, a) => n + (Number(a.balance) || 0), 0);
-  const reconciled = accounts.filter((a) => mine(a.entityId)).map((a) => a.lastReconciledDate).filter(Boolean).sort()[0] ?? '';
+  // From the bank statements: the latest one's closing balance, on its last day (2/12).
+  const anchor = useMemo(
+    () => balanceAnchor(accounts.filter((a) => mine(a.entityId)), statementBatches, statementLines, transactions),
+    [accounts, statementBatches, statementLines, transactions, entityId],
+  );
+  const startBalance = anchor.balance;
+  const reconciled = anchor.asOf;
   // What happened between the reconciliation and the window's start counts too, even if not shown.
   const all = withBalance(
     (reconciled && reconciled < from

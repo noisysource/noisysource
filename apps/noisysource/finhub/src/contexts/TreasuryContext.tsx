@@ -4300,6 +4300,9 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
       // 5. Statements + Auto-Generated Reconciled Transactions
       let netBalanceDelta = 0;
       let latestStatementDate = account?.lastReconciledDate || '';
+      // 2/12: the bank's own figure wins: the closing balance of the newest statement, when it's
+      // newer than what the account had. An older statement (December after January) changes nothing.
+      let closingOfLatest: number | null = null;
 
       for (const stmt of statements) {
         if (!resolvedAccountId) continue;
@@ -4317,6 +4320,8 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         });
         counts.statements += 1;
+        const lastLine = stmt.lines.reduce((d, l) => (safeDateStr(l.date, today) > d ? safeDateStr(l.date, today) : d), '');
+        if (lastLine && lastLine >= latestStatementDate && Number.isFinite(Number(stmt.closingBalance)) && Number(stmt.closingBalance) !== 0) closingOfLatest = Number(stmt.closingBalance);
 
         for (let i = 0; i < stmt.lines.length; i += 175) {
           const chunk = stmt.lines.slice(i, i + 175);
@@ -4397,11 +4402,14 @@ export function TreasuryProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (account && (Math.abs(netBalanceDelta) > 0.001 || (latestStatementDate && latestStatementDate > account.lastReconciledDate))) {
+      if (account && (closingOfLatest !== null || Math.abs(netBalanceDelta) > 0.001 || (latestStatementDate && latestStatementDate > account.lastReconciledDate))) {
         await updateDoc(doc(db, `finhub_books/${uid}/accounts`, account.id), {
-          balance: adjustAccountBalance
-            ? Number((account.balance + netBalanceDelta).toFixed(2))
-            : account.balance,
+          balance:
+            closingOfLatest !== null
+              ? Number(closingOfLatest.toFixed(2))
+              : adjustAccountBalance
+                ? Number((account.balance + netBalanceDelta).toFixed(2))
+                : account.balance,
           lastReconciledDate: latestStatementDate || account.lastReconciledDate,
           updatedAt: serverTimestamp(),
         });

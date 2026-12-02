@@ -54,13 +54,13 @@ assert.ok(financialCalendar({ from: '2026-03-01', to: '2026-03-31', today: '2026
 const subs = financialCalendar({ from: '2026-01-01', to: '2026-01-31', today: '2026-11-29', subscriptions: [{ id: 's1', entityId: 'ns', paidByEntityId: 'hh', name: 'Figma', amount: 15, frequency: 'monthly', billingDay: 3, billingMonth: 1, active: true }, { id: 's2', entityId: 'ns', name: 'Old', amount: 9, frequency: 'monthly', billingDay: 3, billingMonth: 1, active: false }] });
 assert.deepEqual(subs.map((i) => [i.title, i.entityId]), [['Figma', 'hh']]);
 
-// The balance runs from the accounts' date: what came before is already in it.
+// The balance runs forward from the accounts' date, and backward for the movements up to it (2/12).
 const items = [
   { key: 'a', kind: 'payslip', date: '2026-01-05', title: 'before', amount: -100, plan: false },
   { key: 'b', kind: 'payslip', date: '2026-01-09', title: 'on the day', amount: -100, plan: false },
   { key: 'c', kind: 'payment_in', date: '2026-01-11', title: 'after', amount: 500, plan: false },
 ];
-assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [undefined, undefined, 1500]);
+assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [1100, 1000, 1500]);
 
 // Two people: one Social Security, one IRS and one meal-card line for the company, as the bank pays them.
 const marisa = { ...contract, id: 'ec2', workerName: 'Marisa', roleTitle: 'Admin', isOwnerIncome: false, baseGrossMonthly: 1000, mealPaymentMethod: 'none' };
@@ -167,4 +167,15 @@ console.log("ok  year calendar: pay projected from the contracts (December's tax
   assert.equal(months[0].missing, 1);
   assert.equal(months[0].outflow, 178.98);
   console.log("ok  calendar: the bank is the truth up to the last statement (missing, other movements); projected after it");
+}
+
+{
+  // 2/12: the balance comes from the statements: the latest one's closing balance, at its last line.
+  const { balanceAnchor } = require('../node_modules/.tmp/test/financialCalendar.cjs');
+  const accounts = [{ id: 'bpi', balance: 24586.36, lastReconciledDate: '2026-01-30' }];
+  const batches = [{ id: 'dec', accountId: 'bpi', closingBalance: 16041.65 }, { id: 'jan', accountId: 'bpi', closingBalance: 1107.46 }];
+  const lines = [{ batchId: 'dec', date: '2025-12-30' }, { batchId: 'jan', date: '2026-01-02' }, { batchId: 'jan', date: '2026-01-30' }];
+  assert.deepEqual(balanceAnchor(accounts, batches, lines, []), { balance: 1107.46, asOf: '2026-01-30' });
+  assert.deepEqual(balanceAnchor([{ id: 'x', balance: 50, lastReconciledDate: '2026-01-01' }], [], [], []), { balance: 50, asOf: '2026-01-01' });
+  console.log('ok  calendar: the balance is the latest statement\'s closing balance, and runs backward over its movements');
 }
