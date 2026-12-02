@@ -20,6 +20,7 @@ export type TvAction =
   | { kind: 'channelStep'; up: boolean }
   | { kind: 'media'; action: typeof TV_MEDIA[number] }
   | { kind: 'button'; name: typeof TV_BUTTONS[number] }
+  | { kind: 'dashboard' }
   | { kind: 'pair' }
   | { kind: 'unpair' };
 
@@ -48,6 +49,8 @@ export function parseTvCommands(commands: MediaCommand[]): TvAction[] {
       case 'button':
         if ((TV_BUTTONS as readonly unknown[]).includes(value)) out.push({ kind: 'button', name: value as TvAction & never });
         break;
+      // The house dashboard in the TV's browser. Only that page: the address is the bridge's to choose, never the caller's.
+      case 'open': if (value === 'dashboard') out.push({ kind: 'dashboard' }); break;
       case 'pair': if (value === true) out.push({ kind: 'pair' }); break;
       case 'unpair': if (value === true) out.push({ kind: 'unpair' }); break;
     }

@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import type { DeviceState } from './tuya';
 import type { MediaState } from './media/types';
 import { isMediaId } from './media/types';
+import { TV_PAGE } from './tv/page';
+import type { TvData } from './tv/data';
 
 /**
  * Minimal LAN HTTP API.
@@ -27,6 +29,8 @@ export interface HttpDeps {
     command: (deviceId: string, commands: Array<{ code: string; value: unknown }>) => Promise<void>;
     snapshot: (deviceId: string) => Promise<Buffer>;
   };
+  /** The television's dashboard (tv/). Absent leaves /tv answering 404. */
+  tv?: { data: () => TvData };
 }
 
 function cors(res: import('node:http').ServerResponse) {
@@ -62,6 +66,16 @@ export function startHttp(port: number, deps: HttpDeps) {
 
     if (req.method === 'GET' && url.pathname === '/state') {
       return json(res, 200, deps.getState());
+    }
+
+    // The television's dashboard: the page, and what it shows. Read-only.
+    if (req.method === 'GET' && url.pathname === '/tv' && deps.tv) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(TV_PAGE);
+    }
+    if (req.method === 'GET' && url.pathname === '/tv/data' && deps.tv) {
+      res.setHeader('Cache-Control', 'no-store');
+      return json(res, 200, deps.tv.data());
     }
 
     // Media devices: read while someone has the Aparelhos screen open, never otherwise.
@@ -110,7 +124,7 @@ export function startHttp(port: number, deps: HttpDeps) {
   });
 
   server.listen(port, () => {
-    console.log(`[http] listening on http://0.0.0.0:${port}  (GET /state, GET /media, POST /command)`);
+    console.log(`[http] listening on http://0.0.0.0:${port}  (GET /state, GET /media, GET /tv, POST /command)`);
   });
 
   return server;

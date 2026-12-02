@@ -108,6 +108,35 @@ export interface CarSummary {
   readAt?: number;
 }
 
+/**
+ * What the television's dashboard shows of a car (domotics-bridge/src/tv/):
+ * battery, range and charging. Written to `domotics_tesla/_tv`, the one Tesla
+ * document the bridge may read. Deliberately without where the car is, how
+ * fast it's going or its VIN: that page is open to the house network without
+ * sign-in.
+ */
+export interface TvCar {
+  name: string;
+  model?: string;
+  state: string;
+  soc?: number;
+  rangeKm?: number;
+  chargeLimit?: number;
+  chargingState?: string;
+  chargerPowerKw?: number;
+  minutesToFull?: number;
+  locked?: boolean;
+  readAt?: number;
+}
+
+export function tvCars(cars: CarSummary[]): TvCar[] {
+  return cars.map(c => ({
+    name: c.name, model: c.model, state: c.state, soc: c.soc, rangeKm: c.rangeKm, chargeLimit: c.chargeLimit,
+    chargingState: c.chargingState, chargerPowerKw: c.chargerPowerKw, minutesToFull: c.minutesToFull,
+    locked: c.locked, readAt: c.readAt,
+  }));
+}
+
 const MILES_TO_KM = 1.609344;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const round1 = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * 10) / 10);

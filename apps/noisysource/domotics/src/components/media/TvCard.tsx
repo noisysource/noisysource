@@ -1,5 +1,5 @@
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Link2, Minus, Pause, Play, Plus, Power, Tv, Undo2, Volume2, VolumeX,
+  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, LayoutDashboard, Link2, Minus, Pause, Play, Plus, Power, Tv, Undo2, Volume2, VolumeX,
 } from 'lucide-react';
 import { isTvOn, tvPowerLabel, type TvState } from '../../data/mediaData';
 import { Btn, CardHeader, Chips, card } from './parts';
@@ -51,6 +51,11 @@ export default function TvCard({ tv, send, busy }: { tv: TvState; send: Send; bu
 
       {on && (
         <>
+          {tv.dashboard && (
+            <Btn wide disabled={busy} onClick={() => c('open', 'dashboard')}>
+              <LayoutDashboard size={16} /> Painel da casa no televisor
+            </Btn>
+          )}
           <div className="flex items-center gap-2">
             <Btn label="Baixar o volume" disabled={busy} onClick={() => c('volume_step', 'down')}><Minus size={16} /></Btn>
             <div className="flex-1 text-center text-sm text-zinc-300 tabular-nums">

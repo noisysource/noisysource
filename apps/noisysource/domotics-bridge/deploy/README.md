@@ -346,6 +346,28 @@ and when it goes to the background.
   memory while streaming, raise `MemoryMax` in `go2rtc.service` a little (the
   Pi has 256 MB and the bridge keeps 140).
 
+### 7. The house dashboard on the television
+
+`http://192.168.1.125:8787/tv`: one read-only page for the TV's browser, with
+the heating, the energy, the lights, the cars and the cameras (`src/tv/`).
+Nothing to install; it comes with the bridge build. The app's TV card opens it
+on the TV ("Painel da casa no televisor"; the TV has to be on and paired). Try
+it first from a computer on the house network.
+
+- The page's address for the TV is `BRIDGE_LAN_URL` in `bridge.env` if set
+  (e.g. `http://192.168.1.125:8787`), otherwise go2rtc's LAN host, otherwise the
+  Pi's first network address. The bridge logs it at start: `[tv] dashboard at …`.
+- Lights and blinds come from the Netatmo cloud through the read-only callables,
+  as the bridge's own user, only while the page is open: once a minute, at most
+  `TV_LIGHT_CALLS_PER_DAY` (1600) a day. Without internet the rest of the page
+  keeps working and the lights keep their last reading.
+- The cars come from `domotics_tesla/_tv`, which the Tesla function writes
+  (battery, range, charging; no position). The bridge never calls Tesla.
+- The cameras are go2rtc's player (step 5); without `GO2RTC_LAN_URL` they are
+  stills from the bridge.
+- No sign-in: anyone on the house Wi-Fi can open the page, as with `/state`.
+  Nothing on it changes anything.
+
 ## Afterwards
 
 - `journalctl -u domotics-bridge -n 50` — recent logs

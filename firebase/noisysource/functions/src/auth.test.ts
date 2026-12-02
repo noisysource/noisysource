@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { AGENT_EMAIL, CODE_AGENT_EMAIL, requireKanbanCaller, requireOwner, requireOwnerOrAgent } from "./auth";
+import { AGENT_EMAIL, BRIDGE_EMAIL, CODE_AGENT_EMAIL, requireHouseReader, requireKanbanCaller, requireOwner, requireOwnerOrAgent } from "./auth";
 
 const as = (email: string, verified?: boolean) => ({ token: { email, email_verified: verified } });
 const code = (fn: () => unknown) => {
@@ -26,6 +26,24 @@ describe("requireOwnerOrAgent", () => {
   });
   it("refuses a call without sign-in", () => {
     expect(code(() => requireOwnerOrAgent(undefined))).toBe("unauthenticated");
+  });
+});
+
+describe("requireHouseReader", () => {
+  it("lets the owner, Atlas and the bridge read the lights", () => {
+    expect(requireHouseReader(as("admin@noisysource.com", true))).toBe("owner");
+    expect(requireHouseReader(as(AGENT_EMAIL, true))).toBe("agent");
+    expect(BRIDGE_EMAIL).toBe("domotics-bridge@kidclub.pt");
+    expect(requireHouseReader(as(BRIDGE_EMAIL, true))).toBe("bridge");
+  });
+  it("refuses an unverified bridge, anyone else, and no sign-in", () => {
+    expect(code(() => requireHouseReader(as(BRIDGE_EMAIL, false)))).toBe("permission-denied");
+    expect(code(() => requireHouseReader(as("someone@example.com", true)))).toBe("permission-denied");
+    expect(code(() => requireHouseReader(undefined))).toBe("unauthenticated");
+  });
+  it("gives the bridge nothing else", () => {
+    expect(code(() => requireOwnerOrAgent(as(BRIDGE_EMAIL, true)))).toBe("permission-denied");
+    expect(code(() => requireOwner(as(BRIDGE_EMAIL, true)))).toBe("permission-denied");
   });
 });
 

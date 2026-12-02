@@ -64,6 +64,8 @@ export interface TvState {
   appId?: string;
   inputs: Array<{ id: string; label: string }>;
   apps: Array<{ id: string; title: string }>;
+  /** The bridge can open the house dashboard in this TV's browser (`{code: 'open', value: 'dashboard'}`). */
+  dashboard?: boolean;
   error?: string;
   lastSeen?: number;
 }

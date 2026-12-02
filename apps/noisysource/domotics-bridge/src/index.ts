@@ -20,6 +20,8 @@ import { createEnergyStore } from './energy-store';
 import { createClimateStore } from './climate-store';
 import { isControllerTimer } from './climate';
 import { createMedia, isMediaId } from './media';
+import { createTvDashboard } from './tv/data';
+import { networkInterfaces } from 'node:os';
 
 /**
  * Domotics bridge.
@@ -140,11 +142,46 @@ const climate = createClimateStore(RELAY ? db : undefined, join(__dirname, '..',
  * GO2RTC_URL is how the bridge reaches go2rtc (normally on the Pi itself);
  * GO2RTC_LAN_URL how a browser on the LAN does, for live view.
  */
+/**
+ * The bridge as a television on the LAN reaches it, for the dashboard it
+ * serves at /tv. BRIDGE_LAN_URL if set; otherwise go2rtc's LAN host (the same
+ * Pi), otherwise this machine's first LAN address.
+ */
+function lanBase(): string | null {
+  if (process.env.BRIDGE_LAN_URL) return process.env.BRIDGE_LAN_URL.replace(/\/+$/, '');
+  try {
+    if (process.env.GO2RTC_LAN_URL) return `http://${new URL(process.env.GO2RTC_LAN_URL).hostname}:${HTTP_PORT}`;
+  } catch { /* not a URL: fall through */ }
+  for (const list of Object.values(networkInterfaces())) {
+    const a = (list ?? []).find(x => x.family === 'IPv4' && !x.internal);
+    if (a) return `http://${a.address}:${HTTP_PORT}`;
+  }
+  return null;
+}
+const LAN_BASE = lanBase();
+/** The callables' region (firebase/noisysource/functions/src/options.ts). */
+const FUNCTIONS_REGION = process.env.FUNCTIONS_REGION ?? 'europe-west3';
+
 const media = createMedia({
   db,
   relay: RELAY,
   dir: join(__dirname, '..'),
   go2rtcLocal: process.env.GO2RTC_URL || null,
+  liveBase: process.env.GO2RTC_LAN_URL || null,
+  dashboardUrl: LAN_BASE ? `${LAN_BASE}/tv` : null,
+});
+
+/**
+ * The television's dashboard (tv/): the house on the TV's browser, read-only.
+ * It reads the bridge's state without counting as someone watching the
+ * heating, so a TV left on all evening doesn't put the bridge on its fast poll.
+ */
+const tvDashboard = createTvDashboard({
+  peekState: () => state,
+  refreshState: () => poll(false),
+  media,
+  callFunction: db ? (name, data) => db.callFunction(FUNCTIONS_REGION, name, data) : undefined,
+  getDoc: db ? path => db.getDoc(path) : undefined,
   liveBase: process.env.GO2RTC_LAN_URL || null,
 });
 
@@ -857,7 +894,9 @@ async function main() {
     sendCommand: runCommand,
     refresh: poll,
     media,
+    tv: tvDashboard,
   });
+  if (LAN_BASE) console.log(`[tv] dashboard at ${LAN_BASE}/tv`);
 
   // After the heating is up: a slow or missing media device must never hold it back.
   void media.start().catch(err => console.warn('[media] not started:', (err as Error).message));

@@ -55,6 +55,8 @@ export interface MediaOptions {
   go2rtcLocal: string | null;
   /** go2rtc as a browser on the LAN reaches it, e.g. http://192.168.1.125:1984. */
   liveBase: string | null;
+  /** The television's dashboard as a TV on the LAN reaches it, e.g. http://192.168.1.125:8787/tv. */
+  dashboardUrl?: string | null;
 }
 
 type Driver = Tv | Roomba | Camera;
@@ -97,7 +99,7 @@ export function createMedia(opts: MediaOptions) {
 
   async function start() {
     const config = await loadMediaConfig(opts.db, join(opts.dir, 'media-cache.json'));
-    tvs = config.tvs.map(c => createTv(c, store, opts.dir));
+    tvs = config.tvs.map(c => createTv(c, store, opts.dir, opts.dashboardUrl ?? null));
     roombas = config.roombas.map(c => createRoomba(c));
     cameras = config.cameras.map(c => createCamera(c, opts.go2rtcLocal));
     if (isEmpty(config)) {
