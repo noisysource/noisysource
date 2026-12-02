@@ -56,11 +56,12 @@ assert.deepEqual(subs.map((i) => [i.title, i.entityId]), [['Figma', 'hh']]);
 
 // The balance runs forward from the accounts' date, and backward for the movements up to it (2/12).
 const items = [
-  { key: 'a', kind: 'payslip', date: '2026-01-05', title: 'before', amount: -100, plan: false },
-  { key: 'b', kind: 'payslip', date: '2026-01-09', title: 'on the day', amount: -100, plan: false },
+  { key: 'a', kind: 'payslip', date: '2026-01-05', title: 'before', amount: -100, plan: false, actual: { transactionId: 't1' } },
+  { key: 'p', kind: 'loan', date: '2026-01-06', title: 'expected, not on this bank', amount: -4900, plan: false, projected: true },
+  { key: 'b', kind: 'bank', date: '2026-01-09', title: 'on the day', amount: -100, plan: false },
   { key: 'c', kind: 'payment_in', date: '2026-01-11', title: 'after', amount: 500, plan: false },
 ];
-assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [1100, 1000, 1500]);
+assert.deepEqual(withBalance(items, 1000, '2026-01-09').map((i) => i.balance), [1100, undefined, 1000, 1500]);
 
 // Two people: one Social Security, one IRS and one meal-card line for the company, as the bank pays them.
 const marisa = { ...contract, id: 'ec2', workerName: 'Marisa', roleTitle: 'Admin', isOwnerIncome: false, baseGrossMonthly: 1000, mealPaymentMethod: 'none' };

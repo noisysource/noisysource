@@ -356,17 +356,21 @@ export const withActuals = (
  */
 export const withBalance = (items: readonly CalendarItem[], start: number, asOf = ''): CalendarItem[] => {
   const counts = (i: CalendarItem) => typeof i.amount === 'number' && !i.missing;
+  // Up to the statements' day only what the bank shows counts: something expected that isn't on
+  // the statement (a loan paid from another account) would already be in the bank's balance if it
+  // had gone through this one (2/12: projected loans pushed January's balances €4,900 too high).
+  const onBank = (i: CalendarItem) => counts(i) && (Boolean(i.actual) || i.kind === 'bank');
   const out = [...items];
   let back = start;
   for (let k = out.length - 1; k >= 0; k--) {
     const i = out[k];
-    if (!counts(i) || i.date > asOf) continue;
+    if (!onBank(i) || i.date > asOf) continue;
     out[k] = { ...i, balance: back };
     back = Math.round((back - (i.amount ?? 0)) * 100) / 100;
   }
   let balance = start;
   return out.map((i) => {
-    if (!counts(i) || i.date <= asOf) return i;
+    if (!counts(i) || (asOf && i.date <= asOf)) return i;
     balance = Math.round((balance + (i.amount ?? 0)) * 100) / 100;
     return { ...i, balance };
   });
