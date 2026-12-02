@@ -46,6 +46,7 @@ import StudySubscriptionDetailPage from './pages/client/StudySubscriptionDetailP
 import TransportSubscriptionDetailPage from './pages/client/TransportSubscriptionDetailPage';
 import MySubscriptionsPage from './pages/client/MySubscriptionsPage';
 import AccountPage from './pages/client/AccountPage';
+import AdminHomePage from './pages/admin/AdminHomePage';
 import StudyRoomEnrollPage from './pages/client/enrollment/StudyRoomEnrollPage';
 import TransportEnrollPage from './pages/client/enrollment/TransportEnrollPage';
 import PartyListPage from './pages/client/parties/PartyListPage';
@@ -97,7 +98,7 @@ export default function App() {
             </TenantAdminRoute>
           }
         >
-          <Route index element={<Navigate to="/admin/subscriptions" replace />} />
+          <Route index element={<AdminHomePage />} />
           <Route path="subscriptions" element={<SubscriptionsAdminPage />} />
           <Route path="parties" element={<FeatureRoute feature="parties"><PartyAdminPage /></FeatureRoute>} />
           <Route path="party-config" element={<FeatureRoute feature="parties"><PartyConfigPage /></FeatureRoute>} />

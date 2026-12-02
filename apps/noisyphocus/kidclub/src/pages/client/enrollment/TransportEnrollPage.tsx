@@ -304,9 +304,9 @@ export default function TransportEnrollPage() {
     return (
       <div className="max-w-lg">
         <div className="mb-6">
-          <Link to="/client/children" className="text-blue-600 hover:underline text-sm">← Voltar</Link>
-          <h1 className="text-2xl font-bold mt-2">Transporte Escolar</h1>
-          <p className="text-gray-600 mt-1">Para começar, diga-nos para quem é a inscrição.</p>
+          <Link to="/client/children" className="text-kc-blue font-bold hover:underline text-sm">← Voltar</Link>
+          <h1 className="mt-3 flex items-center gap-3 text-2xl"><span className="kc-tile bg-kc-tint text-2xl" aria-hidden>🚐</span>Transporte escolar</h1>
+          <p className="text-kc-text mt-2">Para começar, diga-nos para quem é a inscrição.</p>
         </div>
         <form onSubmit={handleCreateChild} className="space-y-5">
           <EnrollmentDetailsForm value={newChildDetails} onChange={setNewChildDetails} showContactFields={false} errors={newChildErrors} />
@@ -314,7 +314,7 @@ export default function TransportEnrollPage() {
             <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-center">{submitError}</p>
           )}
           <button type="submit" disabled={creatingChild}
-            className="w-full bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 disabled:opacity-60">
+            className="kc-btn w-full py-3 text-base">
             {creatingChild ? 'A continuar…' : 'Continuar'}
           </button>
         </form>
@@ -326,7 +326,7 @@ export default function TransportEnrollPage() {
   if (loadError) {
     return (
       <div className="max-w-lg">
-        <Link to="/client/children" className="text-blue-600 hover:underline text-sm">← Voltar</Link>
+        <Link to="/client/children" className="text-kc-blue font-bold hover:underline text-sm">← Voltar</Link>
         <div className="mt-4 bg-red-50 border border-red-200 rounded-xl p-5 text-center space-y-3">
           <p className="text-red-700">{loadError}</p>
           <button onClick={() => window.location.reload()} className="text-red-700 border border-red-300 px-4 py-2 rounded-lg hover:bg-red-100">
@@ -340,14 +340,14 @@ export default function TransportEnrollPage() {
   if (submitted) {
     return (
       <div className="max-w-md mx-auto text-center py-12 space-y-4">
-        <div className="text-5xl mb-4">✅</div>
-        <h2 className="text-2xl font-bold">Pedido enviado!</h2>
+        <div className="kc-tile mx-auto h-20 w-20 bg-kc-mint text-4xl" aria-hidden>✅</div>
+        <h2 className="text-2xl">Pedido enviado!</h2>
         <p className="text-gray-600">
           O pedido de transporte para <strong>{child?.firstName}</strong> foi recebido.
           {studyDays.length > 0 && ' A inscrição na Sala de Estudo também foi registada.'}
           {' '}A nossa equipa irá confirmar em breve.
         </p>
-        <Link to="/client/children" className="bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700 inline-block">
+        <Link to="/client/children" className="kc-btn">
           Ver as minhas crianças
         </Link>
       </div>
@@ -357,10 +357,10 @@ export default function TransportEnrollPage() {
   return (
     <div className="max-w-4xl">
       <div className="mb-6">
-        <Link to={editId ? `/client/transport/${editId}` : '/client/children'} className="text-blue-600 hover:underline text-sm">← Voltar</Link>
-        <h1 className="text-2xl font-bold mt-2">Transporte Escolar</h1>
+        <Link to={editId ? `/client/transport/${editId}` : '/client/children'} className="text-kc-blue font-bold hover:underline text-sm">← Voltar</Link>
+        <h1 className="mt-3 flex items-center gap-3 text-2xl"><span className="kc-tile bg-kc-tint text-2xl" aria-hidden>🚐</span>Transporte escolar</h1>
         {child && <p className="text-gray-600 mt-1">{editId ? 'Editar pedido de' : 'Inscrição para'} {child.firstName} {child.lastName}</p>}
-        {editId && <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-1.5 mt-2 inline-block">A editar pedido pendente</p>}
+        {editId && <p className="kc-badge kc-badge-wait mt-2">A editar pedido pendente</p>}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -379,7 +379,7 @@ export default function TransportEnrollPage() {
           <p className="text-sm text-red-500 text-center">Preenche a origem e o destino em todas as viagens.</p>
         )}
 
-        <p className="text-xs text-gray-400 text-center px-2">
+        <p className="text-sm text-kc-text text-center px-2">
           O pedido será analisado pela nossa equipa. Receberá uma confirmação após aprovação.
         </p>
 
@@ -401,7 +401,7 @@ export default function TransportEnrollPage() {
         <button
           type="submit"
           disabled={submitting || !isValid}
-          className="w-full bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 disabled:opacity-60"
+          className="kc-btn w-full py-3 text-base"
         >
           {submitting ? 'A guardar...' : editId ? 'Guardar alterações' : 'Enviar pedido de inscrição'}
         </button>

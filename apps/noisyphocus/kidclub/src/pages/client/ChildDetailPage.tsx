@@ -118,7 +118,7 @@ export default function ChildDetailPage() {
   if (isLoading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="text-gray-500">Loading child information...</div>
+        <div className="text-gray-500">Só um momento…</div>
       </div>
     );
   }
@@ -126,9 +126,9 @@ export default function ChildDetailPage() {
   if (!child) {
     return (
       <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
-        <p className="text-gray-500 mb-4">Child not found.</p>
+        <p className="text-gray-500 mb-4">Não encontrámos esta criança.</p>
         <Link to="/client/children" className="text-blue-600 hover:underline">
-          ← Back to Children
+          ← Voltar às crianças
         </Link>
       </div>
     );
@@ -148,7 +148,7 @@ export default function ChildDetailPage() {
             to="/client/children"
             className="text-blue-600 hover:underline text-sm mb-2 inline-block"
           >
-            ← As minhas crianças
+            ← Crianças
           </Link>
           <h1 className="text-2xl font-bold">
             {child.firstName} {child.lastName}
@@ -165,16 +165,16 @@ export default function ChildDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column - Child Information */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Basic Information */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-semibold mb-4">Basic Information</h2>
+          {/* Dados da criança */}
+          <div className="kc-card p-5">
+            <h2 className="text-xl mb-4">Dados da criança</h2>
             
             {isEditing ? (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      First Name *
+                      Primeiro nome *
                     </label>
                     <input
                       type="text"
@@ -186,7 +186,7 @@ export default function ChildDetailPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Last Name *
+                      Apelido *
                     </label>
                     <input
                       type="text"
@@ -200,7 +200,7 @@ export default function ChildDetailPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Date of Birth *
+                    Data de nascimento *
                   </label>
                   <input
                     type="date"
@@ -225,7 +225,7 @@ export default function ChildDetailPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      School Name
+                      Escola
                     </label>
                     <input
                       type="text"
@@ -236,7 +236,7 @@ export default function ChildDetailPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      School Year
+                      Ano escolar
                     </label>
                     <input
                       type="text"
@@ -249,7 +249,7 @@ export default function ChildDetailPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Medical Notes
+                    Notas de saúde
                   </label>
                   <textarea
                     value={editFormData.medicalNotes || ''}
@@ -261,7 +261,7 @@ export default function ChildDetailPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Notes
+                    Notas
                   </label>
                   <textarea
                     value={editFormData.notes || ''}
@@ -275,42 +275,42 @@ export default function ChildDetailPage() {
                   onClick={handleSave}
                   className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
                 >
-                  Save Changes
+                  Guardar
                 </button>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-gray-600 mb-1">Age</p>
-                  <p className="font-medium">{child.age || 'N/A'}</p>
+                  <p className="text-sm text-gray-600 mb-1">Idade</p>
+                  <p className="font-medium">{child.age ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600 mb-1">Date of Birth</p>
+                  <p className="text-sm text-gray-600 mb-1">Data de nascimento</p>
                   <p className="font-medium">
-                    {child.dateOfBirth ? format(child.dateOfBirth as Date, 'MMMM d, yyyy') : 'N/A'}
+                    {child.dateOfBirth ? (child.dateOfBirth as Date).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}
                   </p>
                 </div>
                 {child.schoolName && (
                   <div>
-                    <p className="text-sm text-gray-600 mb-1">School</p>
+                    <p className="text-sm text-gray-600 mb-1">Escola</p>
                     <p className="font-medium">{child.schoolName}</p>
                   </div>
                 )}
                 {child.schoolYear && (
                   <div>
-                    <p className="text-sm text-gray-600 mb-1">School Year</p>
+                    <p className="text-sm text-gray-600 mb-1">Ano escolar</p>
                     <p className="font-medium">{child.schoolYear}</p>
                   </div>
                 )}
                 {child.medicalNotes && (
                   <div className="col-span-2">
-                    <p className="text-sm text-gray-600 mb-1">Medical Notes</p>
+                    <p className="text-sm text-gray-600 mb-1">Notas de saúde</p>
                     <p className="font-medium">{child.medicalNotes}</p>
                   </div>
                 )}
                 {child.notes && (
                   <div className="col-span-2">
-                    <p className="text-sm text-gray-600 mb-1">Notes</p>
+                    <p className="text-sm text-gray-600 mb-1">Notas</p>
                     <p className="font-medium">{child.notes}</p>
                   </div>
                 )}
@@ -326,7 +326,7 @@ export default function ChildDetailPage() {
             }`}
           >
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Subscriptions</h2>
+              <h2 className="text-xl">Inscrições</h2>
               <div className="flex flex-wrap justify-end gap-x-3 gap-y-1 ml-3">
                 {hasTransport && (
                   <Link
@@ -364,12 +364,8 @@ export default function ChildDetailPage() {
                           €{sub.monthlyPrice.toFixed(2)}/mês
                         </div>
                       </div>
-                      <span className={`text-xs px-2 py-1 rounded ${
-                        sub.status === 'active' ? 'bg-green-100 text-green-800' :
-                        sub.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {sub.status}
+                      <span className={`kc-badge ${sub.status === 'active' ? 'kc-badge-ok' : sub.status === 'pending' ? 'kc-badge-wait' : 'kc-badge-off'}`}>
+                        {({ active: 'Ativa', pending: 'À espera', cancelled: 'Cancelada', confirmed: 'Confirmada' } as Record<string, string>)[sub.status] ?? sub.status}
                       </span>
                     </div>
                   </Link>
@@ -378,21 +374,17 @@ export default function ChildDetailPage() {
                   <Link
                     key={sub.id}
                     to={`/client/transport/${sub.id}`}
-                    className="block bg-green-50 p-4 rounded-lg hover:bg-green-100 transition-colors"
+                    className="block bg-kc-ground p-4 rounded-2xl hover:bg-kc-tint transition-colors"
                   >
                     <div className="flex justify-between items-center">
                       <div>
-                        <div className="font-medium text-green-900">🚌 Transporte</div>
-                        <div className="text-sm text-green-700">
+                        <div className="font-bold text-kc-ink">🚌 Transporte</div>
+                        <div className="text-sm text-kc-text">
                           €{sub.monthlyFee.toFixed(2)}/mês
                         </div>
                       </div>
-                      <span className={`text-xs px-2 py-1 rounded ${
-                        sub.status === 'active' ? 'bg-green-100 text-green-800' :
-                        sub.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {sub.status}
+                      <span className={`kc-badge ${sub.status === 'active' ? 'kc-badge-ok' : sub.status === 'pending' ? 'kc-badge-wait' : 'kc-badge-off'}`}>
+                        {({ active: 'Ativa', pending: 'À espera', cancelled: 'Cancelada', confirmed: 'Confirmada' } as Record<string, string>)[sub.status] ?? sub.status}
                       </span>
                     </div>
                   </Link>
@@ -403,21 +395,21 @@ export default function ChildDetailPage() {
 
           {/* Party Bookings */}
           {partyBookings.length > 0 && (
-            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-              <h2 className="text-xl font-semibold mb-4">Party Bookings</h2>
+            <div className="kc-card p-5">
+              <h2 className="text-xl mb-4">Festas</h2>
               <div className="space-y-2">
                 {partyBookings.map(booking => (
                   <div key={booking.id} className="bg-purple-50 p-3 rounded-lg">
-                    <div className="font-medium text-purple-900">🎉 Party</div>
+                    <div className="font-medium text-purple-900">🎉 Festa</div>
                     <div className="text-sm text-purple-700">
-                      {booking.date} at {booking.time}
+                      {booking.date} às {booking.time}
                     </div>
                     <span className={`text-xs px-2 py-1 rounded mt-1 inline-block ${
                       booking.status === 'confirmed' ? 'bg-green-100 text-green-800' :
                       booking.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                       'bg-gray-100 text-gray-800'
                     }`}>
-                      {booking.status}
+                      {({ active: 'Ativa', pending: 'À espera', cancelled: 'Cancelada', confirmed: 'Confirmada' } as Record<string, string>)[booking.status] ?? booking.status}
                     </span>
                   </div>
                 ))}
@@ -430,42 +422,17 @@ export default function ChildDetailPage() {
         <div className="space-y-6">
           {/* Monthly Cost Summary */}
           <div className="bg-kc-blue text-white p-6 rounded-3xl">
-            <h3 className="text-lg font-semibold mb-4">Monthly Cost</h3>
-            <div className="text-3xl font-bold">€{totalMonthlyCost.toFixed(2)}</div>
+            <h3 className="text-lg mb-2">Mensalidade</h3>
+            <div className="font-display text-3xl font-semibold">€{totalMonthlyCost.toFixed(2)}</div>
             <div className="text-sm opacity-90 mt-2">
-              {studySubscriptions.length + transportSubscriptions.length} active subscription(s)
+              {studySubscriptions.length + transportSubscriptions.length} inscrições
             </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h3 className="text-lg font-semibold mb-4">Quick Actions</h3>
-            <div className="space-y-2">
-              <Link
-                to={`/client/calendar?child=${childId}`}
-                className="block w-full bg-purple-50 text-purple-600 py-2 px-4 rounded text-center hover:bg-purple-100 transition-colors"
-              >
-                📅 Manage Events Calendar
-              </Link>
-              <Link
-                to="/client/family/schedule"
-                className="block w-full bg-green-50 text-green-600 py-2 px-4 rounded text-center hover:bg-green-100 transition-colors"
-              >
-                📋 View Family Schedule
-              </Link>
-              <Link
-                to={`/client/children/${childId}/subscriptions`}
-                className="block w-full bg-blue-50 text-blue-600 py-2 px-4 rounded text-center hover:bg-blue-100 transition-colors"
-              >
-                Manage Subscriptions
-              </Link>
-              <Link
-                to="/client/children"
-                className="block w-full bg-gray-50 text-gray-600 py-2 px-4 rounded text-center hover:bg-gray-100 transition-colors"
-              >
-                Back to All Children
-              </Link>
-            </div>
+          {/* Where to go from here */}
+          <div className="kc-card p-5 space-y-2">
+            <Link to={`/client/calendar?child=${childId}`} className="kc-btn-quiet w-full">📅 Ver o calendário</Link>
+            <Link to="/client/children" className="kc-btn-quiet w-full">← Todas as crianças</Link>
           </div>
         </div>
       </div>

@@ -120,12 +120,25 @@ calm blue, tinted surfaces instead of white, round corners, Fredoka headings and
   tiles, "Mais em conta" on the cheapest when it's strictly cheaper than the next), `/plataforma`, Funcionalidades (switches).
 - **Everything else** only got the new colours, fonts and corners: layouts and wording are the old ones (enrolment,
   payments, child page, calendar, every other admin page, the public landing/party/event pages, the emails).
-  The admin "Hoje" home from mockup 4 doesn't exist: `/admin` still opens the old first page.
 - **Checked:** by screenshot against invented data on a local build (landing, login, `/explorar` both steps, parent home
-  and menu at phone size, Funcionalidades, `/plataforma`, Famílias e inscrições). **Not checked on dev signed in.**
-  66 app tests pass; the 10 type errors are the ones already on `staging`.
-- **Next:** Renato looks at it on dev; then the next screens by hand (enrolment and payments first), an admin home,
-  and the public landing page per company.
+  and menu at phone size, Funcionalidades, `/plataforma`, Famílias e inscrições, Hoje, payments, both enrolment forms,
+  children list and child page). **Not checked on dev signed in.**
+  All app tests pass; the 10 type errors are the ones already on `staging`.
+- **Second pass, same day (Renato: "go ahead"):**
+  - **Admin home, "Hoje"** (`/admin`, `pages/admin/AdminHomePage.tsx`; `/admin` used to redirect to Famílias e inscrições).
+    Greeting, families waiting for an answer (oldest first), what's still owed on this month's bills and how many bills
+    are overdue, children with an active transport / study room subscription, which services are on. It reads what the
+    families page reads (`useAdminData`) and changes nothing: answering is still done in Famílias e inscrições.
+    The numbers are in `pages/admin/home/summary.ts`, with tests. Not built from the mockup: "today's" headcounts
+    (they're active subscriptions, not who rides today) and confirm/refuse buttons on the home.
+  - **Payments** (parent): what's owed first, in a blue band; months as cards; one blue pay button.
+  - **Enrolment** (transport and study room): service tile in the title, and the week grid no longer sits beside the
+    day settings on a phone (it was squeezed until Friday fell off the card; `WeekSchedulePicker` stacks below `md`).
+  - **Children list and child page:** cards with the child's initial; the child page was half in English
+    ("Basic Information", "Monthly Cost", status "active") and is now in Portuguese; its "Quick Actions" lost two links
+    that led nowhere (`/client/family/schedule`, `/client/children/:id/subscriptions`).
+- **Next:** Renato looks at it on dev. Still in the old layout: account, calendar, the two subscription detail pages,
+  parties/camps/events for parents, every admin page but Hoje and Funcionalidades, the public landing/party/event pages.
 
 ## 🧪 2026-12-01: Renato tested it. Works; the UI doesn't; more test data
 

@@ -192,8 +192,8 @@ export default function WeekSchedulePicker({
   return (
     <div className="space-y-4">
       {/* Pattern selector */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Frequência</p>
+      <div className="kc-card p-4">
+        <p className="text-sm font-bold text-kc-text mb-3">Com que frequência?</p>
         <div className="flex flex-col gap-2">
           {(['all', 'odd', 'even'] as WeekPattern[]).map(p => (
             <label key={p} className="flex items-center gap-3 cursor-pointer">
@@ -210,13 +210,13 @@ export default function WeekSchedulePicker({
       </div>
 
       {/* Two-column: grid left, config right */}
-      <div className="grid grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
 
         {/* Left: 4-week grid + price */}
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="kc-card overflow-hidden">
             <div className="px-4 py-3 border-b border-gray-100">
-              <p className="text-xs text-gray-400">Clique num dia para selecionar</p>
+              <p className="text-sm font-bold text-kc-text">Toque nos dias em que precisa</p>
             </div>
             <div className="p-3">
               <table className="w-full border-collapse">
@@ -226,10 +226,10 @@ export default function WeekSchedulePicker({
                     {WEEKDAY_NAMES.map(wd => (
                       <th key={wd} className="pb-1 px-1">
                         <button type="button" onClick={() => toggleWeekday(wd)}
-                          className={`w-full text-xs font-semibold py-1.5 rounded-lg transition-colors ${
+                          className={`w-full text-sm font-bold py-2 rounded-full transition-colors ${
                             selectedWeekdays.has(wd)
                               ? 'bg-blue-600 text-white'
-                              : 'text-gray-400 hover:bg-gray-100'
+                              : 'text-kc-text hover:bg-gray-100'
                           }`}>
                           {WEEKDAY_SHORT[wd]}
                         </button>
@@ -252,13 +252,13 @@ export default function WeekSchedulePicker({
                             <td key={wd} className="px-1 py-1">
                               <button type="button" onClick={() => active && toggleWeekday(wd)}
                                 disabled={!active}
-                                className={`w-full rounded-lg py-2 text-center transition-colors ${
+                                className={`w-full min-h-[40px] rounded-xl py-2 text-center transition-colors ${
                                   !active ? 'bg-gray-50 cursor-default' :
-                                  selected ? 'bg-blue-100 hover:bg-blue-200' :
+                                  selected ? 'bg-blue-200 hover:bg-blue-300' :
                                   'bg-gray-100 hover:bg-blue-50'
                                 }`}>
                                 {selected && active && (
-                                  <span className={`text-xs ${covered ? 'text-green-500' : 'text-blue-500'}`}>
+                                  <span className={`text-sm font-bold ${covered ? 'text-green-600' : 'text-kc-deep'}`}>
                                     {covered ? '🚌' : '✓'}
                                   </span>
                                 )}
@@ -331,8 +331,8 @@ export default function WeekSchedulePicker({
         {/* Right: per-day config */}
         <div className="space-y-3">
           {sortedDays.length === 0 ? (
-            <div className="bg-white rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
-              Selecione dias no calendário
+            <div className="rounded-2xl border border-dashed border-kc-line p-6 text-center text-sm text-kc-text">
+              Escolha os dias e mostramos-lhe aqui o preço
             </div>
           ) : sortedDays.map(day => {
             const covered = existingTransportCoverage.some(c => c.weekday === day.weekday);
@@ -340,7 +340,7 @@ export default function WeekSchedulePicker({
             const transportOn = trips.length > 0;
 
             return (
-              <div key={day.weekday} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div key={day.weekday} className="kc-card overflow-hidden">
                 <div className="px-3 py-2 bg-gray-50 border-b border-gray-100">
                   <span className="font-semibold text-sm text-gray-900">{WEEKDAY_LABELS[day.weekday]}</span>
                 </div>

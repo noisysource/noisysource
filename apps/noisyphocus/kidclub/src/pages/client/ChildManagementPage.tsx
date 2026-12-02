@@ -604,9 +604,9 @@ export default function ChildManagementPage() {
         onCopied={load}
       />
 
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">As minhas crianças</h1>
-        <button onClick={() => setShowAddForm(!showAddForm)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <h1 className="text-2xl">Os seus miúdos</h1>
+        <button onClick={() => setShowAddForm(!showAddForm)} className={showAddForm ? 'kc-btn-quiet' : 'kc-btn'}>
           {showAddForm ? 'Cancelar' : '+ Adicionar criança'}
         </button>
       </div>
@@ -614,8 +614,8 @@ export default function ChildManagementPage() {
       {showAddForm && <AddChildForm onSave={handleAddChild} onCancel={() => setShowAddForm(false)} />}
 
       {childData.length === 0 && !showAddForm ? (
-        <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
-          <p className="text-gray-500 mb-4">Ainda não adicionou nenhuma criança.</p>
+        <div className="kc-card p-8 text-center">
+          <p className="text-kc-text mb-4">Ainda não há crianças por aqui. Vamos começar?</p>
           <button onClick={() => setShowAddForm(true)} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
             Adicionar primeira criança
           </button>
@@ -625,13 +625,13 @@ export default function ChildManagementPage() {
           {/* Left: children list */}
           <div className={`space-y-4 min-w-0 transition-all ${selected ? 'flex-1' : 'w-full'}`}>
             {/* Campos de Férias placeholder */}
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-              <div className="bg-gray-50 border-b border-gray-200 px-6 py-4 flex items-start justify-between">
+            <div className="kc-card overflow-hidden">
+              <div className="border-b border-kc-divider px-5 py-4 flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900">Campos de Férias</h3>
+                  <h3 className="text-lg text-kc-ink">Campos de férias</h3>
                   <p className="text-sm text-gray-500">Inscrições em campos de férias e atividades</p>
                 </div>
-                <Link to="/client/camps" className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium">
+                <Link to="/client/camps" className="kc-btn-quiet shrink-0 whitespace-nowrap">
                   + Inscrever
                 </Link>
               </div>
@@ -665,26 +665,29 @@ export default function ChildManagementPage() {
               ];
 
               return (
-                <div key={child.id} className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                  <div className="bg-gray-50 border-b border-gray-200 px-6 py-4 flex items-start justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{child.firstName} {child.lastName}</h3>
-                      <p className="text-sm text-gray-500">
-                        {child.schoolName ?? ''}
-                        {child.schoolYear ? ` · ${child.schoolYear}` : ''}
-                      </p>
+                <div key={child.id} className="kc-card overflow-hidden">
+                  <div className="border-b border-kc-divider px-5 py-4 space-y-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="kc-tile bg-kc-sand font-display text-lg font-semibold text-[#6B4A05]" aria-hidden>{child.firstName.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0">
+                        <h3 className="text-lg text-kc-ink">{child.firstName} {child.lastName}</h3>
+                        <p className="text-sm text-gray-500">
+                          {child.schoolName ?? ''}
+                          {child.schoolYear ? ` · ${child.schoolYear}` : ''}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap justify-end gap-2 ml-3">
+                    <div className="flex flex-wrap gap-2">
                       {hasTransport && (
                         <Link to={`/client/enroll/transport?childId=${child.id}`}
-                          className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
+                          className="kc-btn-quiet min-h-[40px] px-4 py-1.5 whitespace-nowrap">
                           + Transporte
                         </Link>
                       )}
                       {hasStudyRoom && (
                         <Link to={`/client/enroll/study?childId=${child.id}`}
-                          className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
-                          + Sala de Estudo
+                          className="kc-btn-quiet min-h-[40px] px-4 py-1.5 whitespace-nowrap">
+                          + Sala de estudo
                         </Link>
                       )}
                     </div>
@@ -721,12 +724,12 @@ export default function ChildManagementPage() {
                     )}
                   </div>
 
-                  <div className="bg-gray-50 border-t border-gray-200 px-6 py-3 flex items-center justify-between">
-                    <button onClick={() => handleRemoveChild(child)} className="text-xs text-red-400 hover:text-red-600">
+                  <div className="border-t border-kc-divider px-5 py-3 flex items-center justify-between">
+                    <button onClick={() => handleRemoveChild(child)} className="text-sm text-red-600 hover:underline">
                       Remover criança
                     </button>
                     {monthly > 0 && (
-                      <span className="text-sm font-bold text-gray-900">€{monthly.toFixed(2)}/mês</span>
+                      <span className="font-display text-lg font-semibold text-kc-ink">€{monthly.toFixed(2)}/mês</span>
                     )}
                   </div>
                 </div>

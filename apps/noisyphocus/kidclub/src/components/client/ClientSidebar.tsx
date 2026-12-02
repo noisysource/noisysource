@@ -38,7 +38,7 @@ export default function ClientSidebar({ open, onClose }: ClientSidebarProps) {
         <p className="text-sm font-bold text-[#A9BDD3] px-3">Crianças</p>
       </div>
       <Link to="/client/children" onClick={onClick} className={linkClass('/client/children')}>
-        <span>👧</span> As minhas crianças
+        <span>👧</span> Crianças e inscrições
       </Link>
       {on('parties') && (
         <Link to="/client/parties" onClick={onClick} className={linkClass('/client/parties')}>

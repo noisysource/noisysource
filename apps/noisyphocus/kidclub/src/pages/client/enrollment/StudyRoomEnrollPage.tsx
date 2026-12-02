@@ -255,9 +255,9 @@ export default function StudyRoomEnrollPage() {
     return (
       <div className="max-w-lg">
         <div className="mb-6">
-          <Link to="/client/children" className="text-blue-600 hover:underline text-sm">← Voltar</Link>
-          <h1 className="text-2xl font-bold mt-2">Sala de Estudo</h1>
-          <p className="text-gray-600 mt-1">Para começar, diga-nos para quem é a inscrição.</p>
+          <Link to="/client/children" className="text-kc-blue font-bold hover:underline text-sm">← Voltar</Link>
+          <h1 className="mt-3 flex items-center gap-3 text-2xl"><span className="kc-tile bg-kc-sand text-2xl" aria-hidden>📖</span>Sala de estudo</h1>
+          <p className="text-kc-text mt-2">Para começar, diga-nos para quem é a inscrição.</p>
         </div>
         <form onSubmit={handleCreateChild} className="space-y-5">
           <EnrollmentDetailsForm value={newChildDetails} onChange={setNewChildDetails} showContactFields={false} errors={newChildErrors} />
@@ -277,7 +277,7 @@ export default function StudyRoomEnrollPage() {
   if (loadError) {
     return (
       <div className="max-w-lg">
-        <Link to="/client/children" className="text-blue-600 hover:underline text-sm">← Voltar</Link>
+        <Link to="/client/children" className="text-kc-blue font-bold hover:underline text-sm">← Voltar</Link>
         <div className="mt-4 bg-red-50 border border-red-200 rounded-xl p-5 text-center space-y-3">
           <p className="text-red-700">{loadError}</p>
           <button onClick={() => window.location.reload()} className="text-red-700 border border-red-300 px-4 py-2 rounded-lg hover:bg-red-100">
@@ -292,8 +292,8 @@ export default function StudyRoomEnrollPage() {
     const DAY_PT: Record<string, string> = { monday: 'Segunda', tuesday: 'Terça', wednesday: 'Quarta', thursday: 'Quinta', friday: 'Sexta' };
     return (
       <div className="max-w-md mx-auto text-center py-12 space-y-4">
-        <div className="text-5xl mb-4">✅</div>
-        <h2 className="text-2xl font-bold">Pedido enviado!</h2>
+        <div className="kc-tile mx-auto h-20 w-20 bg-kc-mint text-4xl" aria-hidden>✅</div>
+        <h2 className="text-2xl">Pedido enviado!</h2>
         <p className="text-gray-600">
           A inscrição na Sala de Estudo para <strong>{child?.firstName}</strong> foi recebida. A nossa equipa irá confirmar em breve.
         </p>
@@ -328,10 +328,10 @@ export default function StudyRoomEnrollPage() {
   return (
     <div className="max-w-lg">
       <div className="mb-6">
-        <Link to={editId ? `/client/study/${editId}` : '/client/children'} className="text-blue-600 hover:underline text-sm">← Voltar</Link>
-        <h1 className="text-2xl font-bold mt-2">Sala de Estudo</h1>
+        <Link to={editId ? `/client/study/${editId}` : '/client/children'} className="text-kc-blue font-bold hover:underline text-sm">← Voltar</Link>
+        <h1 className="mt-3 flex items-center gap-3 text-2xl"><span className="kc-tile bg-kc-sand text-2xl" aria-hidden>📖</span>Sala de estudo</h1>
         {child && <p className="text-gray-600 mt-1">{editId ? 'Editar pedido de' : 'Inscrição para'} {child.firstName} {child.lastName}</p>}
-        {editId && <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-1.5 mt-2 inline-block">A editar pedido pendente</p>}
+        {editId && <p className="kc-badge kc-badge-wait mt-2">A editar pedido pendente</p>}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -354,7 +354,7 @@ export default function StudyRoomEnrollPage() {
           />
         </div>
 
-        <p className="text-xs text-gray-400 text-center px-2">
+        <p className="text-sm text-kc-text text-center px-2">
           O pedido será analisado pela nossa equipa. Receberá uma confirmação após aprovação.
         </p>
 

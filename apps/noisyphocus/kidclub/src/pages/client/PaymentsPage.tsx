@@ -16,10 +16,10 @@ import { carriedCreditText, closureCreditTexts } from '../../lib/billingLines';
 import { useFeature } from '../../contexts/TenantContext';
 
 const STATUS_META: Record<string, { label: string; className: string; icon: string }> = {
-  pending:    { label: 'Por pagar',             className: 'bg-yellow-50 border-yellow-200 text-yellow-800', icon: '⏳' },
-  processing: { label: 'A aguardar pagamento',  className: 'bg-blue-50 border-blue-200 text-blue-800',   icon: '🔄' },
-  paid:       { label: 'Pago',                  className: 'bg-green-50 border-green-200 text-green-800',    icon: '✅' },
-  invoiced:   { label: 'Pago',                  className: 'bg-green-50 border-green-200 text-green-800',    icon: '✅' },
+  pending:    { label: 'Por pagar',             className: 'kc-badge-wait border-transparent', icon: '⏳' },
+  processing: { label: 'A aguardar pagamento',  className: 'kc-badge-info border-transparent',   icon: '🔄' },
+  paid:       { label: 'Pago',                  className: 'kc-badge-ok border-transparent',    icon: '✅' },
+  invoiced:   { label: 'Pago',                  className: 'kc-badge-ok border-transparent',    icon: '✅' },
   failed:     { label: 'Falhado',               className: 'bg-red-50 border-red-200 text-red-800',          icon: '❌' },
 };
 const SHOWN_STATUSES = Object.keys(STATUS_META);
@@ -32,7 +32,7 @@ const awaitingConfirmation = (r: BillingRecord) =>
 function StatusTag({ record }: { record: BillingRecord }) {
   if (awaitingConfirmation(record)) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border bg-teal-50 text-teal-800 border-teal-200">
+      <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full kc-badge-info">
         📎 A aguardar confirmação
       </span>
     );
@@ -41,7 +41,7 @@ function StatusTag({ record }: { record: BillingRecord }) {
   const meta = STATUS_META[record.status];
   const cls = overdue ? 'bg-red-100 text-red-700 border-red-200' : meta?.className ?? 'bg-gray-50 text-gray-600 border-gray-200';
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${cls}`}>
+    <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border ${cls}`}>
       {overdue ? '⚠️ Em atraso' : `${meta?.icon ?? ''} ${meta?.label ?? record.status}`}
     </span>
   );
@@ -62,8 +62,8 @@ function CopyButton({ text }: { text: string }) {
 function BankTransferBox({ record, bank }: { record: BillingRecord; bank: BankTransferConfig | null }) {
   const description = transferDescription(record.billingName, record.periodLabel);
   return (
-    <div className="bg-white rounded-lg p-3 border border-gray-200 space-y-2">
-      <p className="text-sm font-semibold text-gray-800">🏦 Pagar por transferência bancária</p>
+    <div className="bg-white rounded-2xl p-4 border border-kc-line space-y-2">
+      <p className="text-sm font-bold text-kc-ink">🏦 Pagar por transferência bancária</p>
       {bank === null ? (
         <p className="text-xs text-gray-400">A carregar...</p>
       ) : !bank.iban ? (
@@ -360,33 +360,40 @@ export default function PaymentsPage() {
     .filter(r => selected.has(r.id))
     .reduce((s, r) => s + r.total, 0);
 
-  if (loading) return <div className="p-6 text-gray-400 text-sm">A carregar...</div>;
+  if (loading) return <div className="p-6 text-kc-text text-sm">Só um momento…</div>;
 
 
   return (
-    <div className="p-6 max-w-2xl mx-auto space-y-5">
-      <h1 className="text-2xl font-bold text-gray-800">Pagamentos</h1>
+    <div className="max-w-2xl mx-auto space-y-4">
+      {/* What is owed, first: it is why most parents open this page. */}
+      <div className="rounded-3xl bg-kc-blue p-6 text-white">
+        <h1 className="text-2xl">Pagamentos</h1>
+        {unpaid.length > 0 ? (
+          <>
+            <p className="mt-3 text-sm text-blue-100">Por pagar</p>
+            <p className="font-display text-4xl font-semibold">{fmtEur(unpaidTotal)}</p>
+            <p className="mt-1 text-sm text-blue-100">
+              {unpaid.length} mensalidade{unpaid.length === 1 ? '' : 's'}
+              {overdueCount > 0 && <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 font-bold text-white">{overdueCount} em atraso</span>}
+            </p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-blue-100">{shown.length ? 'Está tudo em dia. Obrigado!' : 'As mensalidades aparecem aqui todos os meses.'}</p>
+        )}
+      </div>
 
       {/* No NIF and no opt-out (families from before the opt-out): invoices go
           to Consumidor final. A nudge only — payment is never blocked. */}
       {needsNifPrompt(family) && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-2xl px-4 py-3 text-sm kc-badge-wait">
           Adicione o seu NIF antes de pagar para que conste na fatura.{' '}
-          <Link to="/client/account" className="font-medium underline hover:text-amber-900">Adicionar NIF</Link>
+          <Link to="/client/account" className="font-bold underline">Adicionar NIF</Link>
         </div>
-      )}
-
-      {/* Summary */}
-      {unpaid.length > 0 && (
-        <p className="text-sm text-gray-600">
-          {unpaid.length} mensalidade{unpaid.length === 1 ? '' : 's'} por pagar · {fmtEur(unpaidTotal)}
-          {overdueCount > 0 && <span className="ml-2 text-red-600 font-medium">· {overdueCount} em atraso</span>}
-        </p>
       )}
 
       {/* Batch pay bar */}
       {onlinePayments && selected.size > 0 && (
-        <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
+        <div className="bg-kc-tint border border-blue-300 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-indigo-800">
               {selected.size} selecionado(s) · {fmtEur(selectedTotal)}
@@ -395,7 +402,7 @@ export default function PaymentsPage() {
               <button onClick={() => { setSelected(new Set()); setBatchPanel(false); setBatchResults([]); }}
                 className="text-xs text-indigo-500 hover:underline">Cancelar</button>
               <button onClick={() => { setBatchPanel(p => !p); setBatchMethod('mbway'); setBatchResults([]); }}
-                className="bg-indigo-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-indigo-700">
+                className="kc-btn">
                 Pagar selecionados
               </button>
             </div>
@@ -410,13 +417,13 @@ export default function PaymentsPage() {
                 <>
                   <input type="tel" placeholder="9XXXXXXXX" value={batchPhone}
                     onChange={e => { setBatchPhone(e.target.value); setBatchPhoneError(''); }}
-                    className={`w-full border rounded-lg px-3 py-2 text-sm ${batchPhoneError ? 'border-red-400' : ''}`} />
+                    className={`kc-input ${batchPhoneError ? 'border-red-400' : ''}`} />
                   {batchPhoneError && <p className="text-xs text-red-500">{batchPhoneError}</p>}
                 </>
               )}
               {batchMethod && (
                 <button onClick={handleBatchPay}
-                  className="w-full bg-indigo-600 text-white py-2.5 rounded-lg font-semibold text-sm hover:bg-indigo-700">
+                  className="kc-btn w-full">
                   Confirmar pagamento de {fmtEur(selectedTotal)}
                 </button>
               )}
@@ -439,9 +446,9 @@ export default function PaymentsPage() {
 
       {/* Record list */}
       {shown.length === 0 ? (
-        <div className="text-center py-12 text-gray-400">
+        <div className="kc-card text-center py-12 text-kc-text">
           <p className="text-4xl mb-3">🧾</p>
-          <p>Ainda não tem mensalidades.</p>
+          <p>Ainda não há mensalidades por aqui.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -453,18 +460,18 @@ export default function PaymentsPage() {
 
             if (isDone) {
               return (
-                <div key={record.id} className="border border-gray-100 rounded-xl p-4 bg-white">
+                <div key={record.id} className="kc-card p-4">
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="font-medium text-gray-700">{record.periodLabel}</p>
-                      <p className="text-xs text-gray-400">
+                      <p className="font-display text-lg font-medium text-kc-ink first-letter:uppercase">{record.periodLabel}</p>
+                      <p className="text-xs text-gray-500">
                         {record.invoiceNumber ? `Fatura ${record.invoiceNumber}` : 'Pago'}
                         {record.paidAt && ` · ${record.paidAt.toDate().toLocaleDateString('pt-PT')}`}
                         {record.manualPayment && ' · por transferência'}
                       </p>
                     </div>
                     <div className="text-right space-y-1">
-                      <p className="font-bold text-gray-800">{fmtEur(record.total)}</p>
+                      <p className="font-display text-lg font-semibold text-kc-ink">{fmtEur(record.total)}</p>
                       <StatusTag record={record} />
                     </div>
                   </div>
@@ -474,7 +481,7 @@ export default function PaymentsPage() {
                         type="button"
                         onClick={() => downloadInvoice(record)}
                         disabled={downloadingId !== null}
-                        className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800 hover:underline disabled:opacity-50 disabled:no-underline"
+                        className="inline-flex items-center gap-1.5 text-sm font-bold text-kc-blue hover:underline disabled:opacity-50 disabled:no-underline"
                       >
                         <span aria-hidden>⬇️</span>
                         {downloadingId === record.id ? 'A descarregar...' : 'Descarregar fatura'}
@@ -490,19 +497,19 @@ export default function PaymentsPage() {
 
             return (
               <div key={record.id}
-                className={`border rounded-xl p-5 transition-all ${isSelected ? 'border-indigo-400 bg-indigo-50' : overdueBadge ? 'border-red-200 bg-red-50' : STATUS_META[record.status]?.className ?? 'border-gray-200'}`}>
+                className={`border rounded-2xl p-5 transition-all ${isSelected ? 'border-kc-blue bg-kc-tint' : overdueBadge ? 'border-red-200 bg-red-50' : record.status === 'failed' ? 'border-red-200 bg-kc-card' : 'border-kc-line bg-kc-card'}`}>
 
                 <div className="flex items-start gap-3">
                   {/* Checkbox (only for pending) */}
                   {isPending && onlinePayments && (
                     <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(record.id)}
-                      className="mt-1 w-4 h-4 rounded accent-indigo-600 cursor-pointer shrink-0" />
+                      className="mt-1.5 w-5 h-5 rounded accent-blue-600 cursor-pointer shrink-0" aria-label={`Selecionar ${record.periodLabel}`} />
                   )}
 
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className="font-semibold text-gray-800">{record.periodLabel}</p>
+                        <p className="font-display text-lg font-medium text-kc-ink first-letter:uppercase">{record.periodLabel}</p>
                         <div className="flex items-center gap-2 flex-wrap mt-1">
                           <StatusTag record={record} />
                           {record.dueDate && (
@@ -512,29 +519,29 @@ export default function PaymentsPage() {
                           )}
                         </div>
                       </div>
-                      <p className="text-2xl font-bold text-gray-800 ml-4 shrink-0">{fmtEur(record.total)}</p>
+                      <p className="font-display text-2xl font-semibold text-kc-ink ml-4 shrink-0">{fmtEur(record.total)}</p>
                     </div>
 
                     {/* Line items */}
-                    <div className="mt-2 space-y-0.5">
+                    <div className="mt-3 space-y-1 border-t border-kc-divider pt-3">
                       {record.lineItems?.map((li, i) => (
                         <div key={i}>
-                          <div className="flex justify-between text-xs text-gray-500">
+                          <div className="flex justify-between gap-3 text-sm text-kc-text">
                             <span>{li.title}</span>
                             <span>{fmtEur(li.amount)}</span>
                           </div>
                           {/* Days KidClub was closed this month, credited (already in the amount). */}
-                          {closureCreditTexts(li).map(t => <p key={t} className="pl-3 text-[11px] text-emerald-700">{t}</p>)}
+                          {closureCreditTexts(li).map(t => <p key={t} className="pl-3 text-xs text-emerald-700">{t}</p>)}
                           {/* A paid month's absences, credited here (already in the amount). */}
                           {li.carriedAbsenceCredits?.map(c => (
-                            <p key={c.fromPeriod} className="pl-3 text-[11px] text-emerald-700">{carriedCreditText(c)}</p>
+                            <p key={c.fromPeriod} className="pl-3 text-xs text-emerald-700">{carriedCreditText(c)}</p>
                           ))}
                         </div>
                       ))}
                     </div>
 
                     {awaitingConfirmation(record) && (
-                      <p className="mt-3 text-sm text-teal-800 bg-white rounded-lg px-3 py-2 border border-teal-200">
+                      <p className="mt-3 text-sm rounded-xl px-3 py-2 kc-badge-info">
                         Recebemos o seu comprovativo. A aguardar confirmação da transferência.
                       </p>
                     )}
@@ -567,7 +574,7 @@ export default function PaymentsPage() {
                         <BankTransferBox record={record} bank={bank} />
                         {onlinePayments && (
                           <button onClick={() => { setActiveId(record.id); setSelected(new Set()); }}
-                            className="w-full text-xs text-indigo-600 hover:underline py-1">
+                            className="w-full text-sm font-bold text-kc-blue hover:underline py-2">
                             Prefere pagar agora por MB WAY?
                           </button>
                         )}
@@ -576,31 +583,31 @@ export default function PaymentsPage() {
                     {isPending && !isSelected && (methodOf(record) !== 'bank_transfer' || activeId === record.id) && (
                       <div className="mt-4">
                         {earlierUnpaid(records, record).length > 0 ? (
-                          <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-center">
+                          <p className="text-sm text-kc-text bg-kc-ground rounded-xl px-3 py-2.5 text-center">
                             As mensalidades são pagas por ordem. Poderá pagar este mês assim que {earlierUnpaid(records, record)[0].periodLabel} estiver pago.
                           </p>
                         ) : activeId !== record.id ? (
                           <button onClick={() => { setActiveId(record.id); setSelected(new Set()); }}
-                            className="w-full bg-indigo-600 text-white py-2.5 rounded-lg font-semibold hover:bg-indigo-700 transition-colors text-sm">
+                            className="kc-btn w-full">
                             Pagar agora
                           </button>
                         ) : (
                           <div className="space-y-2">
                             <p className="text-sm font-medium text-gray-700">Como quer pagar?</p>
 
-                            <div className="border rounded-lg p-3 space-y-2">
-                              <p className="text-sm font-semibold">📱 MB WAY</p>
+                            <div className="border border-kc-line bg-white rounded-2xl p-4 space-y-2">
+                              <p className="text-sm font-bold">📱 MB WAY</p>
                               <input type="tel" placeholder="9XXXXXXXX" value={mbwayPhone}
                                 onChange={e => { setMbwayPhone(e.target.value); setMbwayPhoneError(''); }}
-                                className={`w-full border rounded px-3 py-2 text-sm ${mbwayPhoneError ? 'border-red-400' : ''}`} />
+                                className={`kc-input ${mbwayPhoneError ? 'border-red-400' : ''}`} />
                               {mbwayPhoneError && <p className="text-xs text-red-500">{mbwayPhoneError}</p>}
                               <button onClick={() => handleSinglePay(record, 'mbway')} disabled={acting}
-                                className="w-full bg-green-600 text-white py-2 rounded font-medium text-sm hover:bg-green-700 disabled:opacity-50">
+                                className="kc-btn w-full">
                                 {acting ? 'A processar...' : 'Pagar com MB WAY'}
                               </button>
                             </div>
 
-                            <button onClick={() => setActiveId(null)} className="w-full text-xs text-gray-400 py-1">Cancelar</button>
+                            <button onClick={() => setActiveId(null)} className="w-full text-sm text-kc-text py-2">Cancelar</button>
                           </div>
                         )}
                       </div>

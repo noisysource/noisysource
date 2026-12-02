@@ -4,10 +4,11 @@ import SidebarSection from './SidebarSection';
 import { useBrand, useFeatures } from '../../contexts/TenantContext';
 import { hasFeature, type FeatureId } from '@shared/lib/features';
 
-function SidebarNavLink({ to, children }: { to: string; children: React.ReactNode }) {
+function SidebarNavLink({ to, children, end }: { to: string; children: React.ReactNode; end?: boolean }) {
   return (
     <NavLink
       to={to}
+      end={end}
       className={({ isActive }) =>
         `block py-2 px-3 rounded-xl text-sm transition-colors duration-200 ${isActive ? 'bg-kc-active text-white font-bold' : 'text-[#E6EEF7] hover:bg-white/10'}`
       }
@@ -40,6 +41,7 @@ export default function Sidebar() {
             🏢 Empresas (plataforma)
           </Link>
         )}
+        <SidebarNavLink to="/admin" end>☀️ Hoje</SidebarNavLink>
         <SidebarSection title="Inscrições" defaultOpen>
           <SidebarNavLink to="/admin/subscriptions">👨‍👩‍👧 Famílias e inscrições</SidebarNavLink>
         </SidebarSection>
