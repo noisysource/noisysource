@@ -303,6 +303,7 @@ const ItemRow: React.FC<{ i: CalendarItem; money: (n: number) => string; open: b
           <span title={i.title} className={`flex-1 min-w-0 truncate ${i.projected ? 'text-slate-400 italic' : 'text-slate-200'}`}>
             {i.title}
             {i.endDate && i.endDate !== i.date ? <span className="text-slate-500"> · until {dayLabel(i.endDate)}</span> : null}
+            {i.dueDate ? <span title="The bank paid it on another day than it was due" className="text-slate-500"> · due {dayLabel(i.dueDate)}, paid {i.dueDate > i.date ? 'early' : 'late'}</span> : null}
           </span>
         )}
         {i.actual ? (
