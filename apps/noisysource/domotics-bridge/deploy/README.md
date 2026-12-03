@@ -346,6 +346,43 @@ and when it goes to the background.
   memory while streaming, raise `MemoryMax` in `go2rtc.service` a little (the
   Pi has 256 MB and the bridge keeps 140).
 
+### 7. The house dashboard on the television
+
+`http://192.168.1.125:8787/tv`: one read-only page for the TV's browser, with
+the heating, the energy, the lights, the cars and the cameras (`src/tv/`).
+Nothing to install; it comes with the bridge build. The app's TV card opens it
+on the TV ("Painel da casa no televisor"; the TV has to be on and paired). Try
+it first from a computer on the house network.
+
+- The page's address for the TV is `BRIDGE_LAN_URL` in `bridge.env` if set
+  (e.g. `http://192.168.1.125:8787`), otherwise go2rtc's LAN host, otherwise the
+  Pi's first network address. The bridge logs it at start: `[tv] dashboard at …`.
+- Lights and blinds come from the Netatmo cloud through the read-only callables,
+  as the bridge's own user, only while the page is open: once a minute, at most
+  `TV_LIGHT_CALLS_PER_DAY` (1600) a day. Without internet the rest of the page
+  keeps working and the lights keep their last reading.
+- The cars come from `domotics_tesla/_tv`, which the Tesla function writes
+  (battery, range, charging; no position). The bridge never calls Tesla.
+- The cameras are go2rtc's player (step 5); without `GO2RTC_LAN_URL` they are
+  stills from the bridge.
+- No sign-in: anyone on the house Wi-Fi can open the page, as with `/state`.
+  Nothing on it changes anything.
+
+### 8. TV favourites and movement notices
+
+Both come with the bridge build; nothing to install.
+
+- **Favourites** are made in the app (the TV card, the pencil) and kept in
+  `media-state.json` next to `lib/`, with the TV's pairing key. A favourite
+  switches the TV on if needed, opens an app and presses the saved remote keys.
+- **Movement notices:** with at least one TV and one camera configured, the
+  bridge watches the cameras for movement (ONVIF events, port 2020, the same
+  camera account) and shows "Movimento: <camera>" on the TVs that are on.
+  Motion detection has to be on in the Tapo app. One notice per camera every
+  2 minutes; each camera has a switch in the app; `MOTION_ALERTS=0` in
+  `bridge.env` stops the watching altogether. In the log: `[motion] …` when a
+  camera can't be watched, `[media] Movimento: … (shown on the TV)` otherwise.
+
 ## Afterwards
 
 - `journalctl -u domotics-bridge -n 50` — recent logs

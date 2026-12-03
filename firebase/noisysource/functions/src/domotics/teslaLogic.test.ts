@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAuthUrl, firestoreSafe, listDue, lisbonDay, shouldReadCar, summarize, DATA_MIN_INTERVAL_MS, REDIRECT_URIS } from "./teslaLogic";
+import { buildAuthUrl, firestoreSafe, listDue, lisbonDay, shouldReadCar, summarize, tvCars, DATA_MIN_INTERVAL_MS, REDIRECT_URIS } from "./teslaLogic";
 
 describe("buildAuthUrl", () => {
   it("asks for offline access and the car scopes, with our redirect and state", () => {
@@ -85,5 +85,20 @@ describe("listDue", () => {
     expect(listDue(30_000, true)).toBe(true);
     expect(listDue(10_000, true)).toBe(false);
     expect(listDue(120_000, false)).toBe(true);
+  });
+});
+
+describe("tvCars", () => {
+  it("keeps battery and charging, and drops where the car is", () => {
+    const [c] = tvCars([{
+      vin: "5YJXXXXXXXXXXXXXX", id: "1", name: "Batman", model: "Model X", state: "online", soc: 71, rangeKm: 310,
+      chargeLimit: 80, chargingState: "Charging", chargerPowerKw: 2.3, minutesToFull: 240, locked: true,
+      lat: 40.2, lon: -8.4, speedKmh: 0, odometerKm: 123456, readAt: 5,
+    }]);
+    expect(c).toEqual({
+      name: "Batman", model: "Model X", state: "online", soc: 71, rangeKm: 310, chargeLimit: 80,
+      chargingState: "Charging", chargerPowerKw: 2.3, minutesToFull: 240, locked: true, readAt: 5,
+    });
+    expect(JSON.stringify(c)).not.toMatch(/5YJ|40\.2|-8\.4|123456/);
   });
 });

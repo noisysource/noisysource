@@ -37,6 +37,8 @@ async function expect(outcome, label, fn) {
 
 (async () => {
   await seed('domotics_tesla/5YJXTEST', { soc: { integerValue: '68' } });
+  await seed('domotics_tesla/_tv', { at: { integerValue: '1' } });
+  await seed('domotics_tesla/_list', { fetchedAt: { integerValue: '1' } });
   await seed('domotics_tesla_usage/2026-11-26', { calls: { integerValue: '3' } });
   await seed('domotics_config/tesla', { refreshToken: { stringValue: 'secret' } });
   await seed('domotics_tesla_charging/123', { kwh: { doubleValue: 75.9 } });
@@ -57,6 +59,12 @@ async function expect(outcome, label, fn) {
   await expect('denied', 'unverified owner address reads a car', () => getDoc(doc(unverified, 'domotics_tesla', '5YJXTEST')));
   await expect('denied', 'Atlas reads a car', () => getDoc(doc(atlas, 'domotics_tesla', '5YJXTEST')));
   await expect('denied', 'bridge reads a car', () => getDoc(doc(bridge, 'domotics_tesla', '5YJXTEST')));
+  // The television's dashboard: the bridge reads the summary without positions, and only that.
+  await expect('allowed', 'bridge reads the TV summary', () => getDoc(doc(bridge, 'domotics_tesla', '_tv')));
+  await expect('denied', 'bridge reads the car list', () => getDoc(doc(bridge, 'domotics_tesla', '_list')));
+  await expect('denied', 'bridge writes the TV summary', () => setDoc(doc(bridge, 'domotics_tesla', '_tv'), { at: 2 }));
+  await expect('denied', 'Atlas reads the TV summary', () => getDoc(doc(atlas, 'domotics_tesla', '_tv')));
+  await expect('denied', 'anonymous reads the TV summary', () => getDoc(doc(anon, 'domotics_tesla', '_tv')));
   await expect('denied', 'bridge reads the Tesla tokens', () => getDoc(doc(bridge, 'domotics_config', 'tesla')));
   await expect('denied', 'anonymous reads a car', () => getDoc(doc(anon, 'domotics_tesla', '5YJXTEST')));
   // Charging sessions and readings (teslaCharging.ts): the owner reads, nobody writes from a client.

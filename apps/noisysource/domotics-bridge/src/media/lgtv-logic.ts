@@ -1,4 +1,4 @@
-import type { MediaCommand, TvPower } from './types';
+import type { MediaCommand, TvPower, TvShortcut } from './types';
 
 /**
  * The pure half of the TV driver: what the app may ask for, and how the TV's
@@ -8,6 +8,11 @@ import type { MediaCommand, TvPower } from './types';
 export const TV_BUTTONS = [
   'HOME', 'BACK', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'ENTER', 'MENU', 'INFO', 'EXIT',
 ] as const;
+/** What a shortcut may press: the buttons above and the number keys. */
+export const SHORTCUT_KEYS = [...TV_BUTTONS, '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+export const MAX_SHORTCUTS = 12;
+const MAX_SHORTCUT_KEYS = 12;
+
 export const TV_MEDIA = ['play', 'pause', 'stop', 'rewind', 'fastForward'] as const;
 
 export type TvAction =
@@ -20,11 +25,41 @@ export type TvAction =
   | { kind: 'channelStep'; up: boolean }
   | { kind: 'media'; action: typeof TV_MEDIA[number] }
   | { kind: 'button'; name: typeof TV_BUTTONS[number] }
+  | { kind: 'dashboard' }
+  | { kind: 'shortcut'; id: string }
+  | { kind: 'shortcutSave'; shortcut: TvShortcut }
+  | { kind: 'shortcutDelete'; id: string }
   | { kind: 'pair' }
   | { kind: 'unpair' };
 
 /** webOS ids are dotted names (`com.webos.app.hdmi1`, `netflix`, `HDMI_1`). Nothing else is passed on. */
 const WEBOS_ID = /^[A-Za-z0-9._-]{1,80}$/;
+
+const SHORTCUT_ID = /^[a-z0-9]{4,24}$/;
+
+/**
+ * A shortcut as the app sends it, or null when it isn't one. Without an id it
+ * is a new one and gets `newId`. The name is plain text for a button; the app
+ * id and the keys are held to what the TV driver would accept anyway.
+ */
+export function parseShortcut(value: unknown, newId: string): TvShortcut | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const name = typeof v.name === 'string' ? v.name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 30) : '';
+  if (!name || typeof v.appId !== 'string' || !WEBOS_ID.test(v.appId)) return null;
+  const keys = Array.isArray(v.keys) ? v.keys : [];
+  if (keys.length > MAX_SHORTCUT_KEYS || keys.some(k => !(SHORTCUT_KEYS as readonly unknown[]).includes(k))) return null;
+  const id = typeof v.id === 'string' && SHORTCUT_ID.test(v.id) ? v.id : newId;
+  const wait = typeof v.wait === 'number' && Number.isFinite(v.wait) ? Math.max(2, Math.min(30, Math.round(v.wait))) : 8;
+  return { id, name, appId: v.appId, keys: keys as string[], wait };
+}
+
+/** The list after saving one: replaced in place when its id is known, added at the end otherwise. */
+export function withShortcut(list: TvShortcut[], sc: TvShortcut): TvShortcut[] {
+  if (list.some(x => x.id === sc.id)) return list.map(x => (x.id === sc.id ? sc : x));
+  if (list.length >= MAX_SHORTCUTS) throw new Error(`at most ${MAX_SHORTCUTS} shortcuts per TV`);
+  return [...list, sc];
+}
 
 /** Translates `{code, value}` into actions, dropping anything not understood. */
 export function parseTvCommands(commands: MediaCommand[]): TvAction[] {
@@ -48,6 +83,15 @@ export function parseTvCommands(commands: MediaCommand[]): TvAction[] {
       case 'button':
         if ((TV_BUTTONS as readonly unknown[]).includes(value)) out.push({ kind: 'button', name: value as TvAction & never });
         break;
+      // The house dashboard in the TV's browser. Only that page: the address is the bridge's to choose, never the caller's.
+      case 'open': if (value === 'dashboard') out.push({ kind: 'dashboard' }); break;
+      case 'shortcut': if (typeof value === 'string' && SHORTCUT_ID.test(value)) out.push({ kind: 'shortcut', id: value }); break;
+      case 'shortcut_save': {
+        const shortcut = parseShortcut(value, Math.random().toString(36).slice(2, 10).padEnd(8, '0'));
+        if (shortcut) out.push({ kind: 'shortcutSave', shortcut });
+        break;
+      }
+      case 'shortcut_delete': if (typeof value === 'string' && SHORTCUT_ID.test(value)) out.push({ kind: 'shortcutDelete', id: value }); break;
       case 'pair': if (value === true) out.push({ kind: 'pair' }); break;
       case 'unpair': if (value === true) out.push({ kind: 'unpair' }); break;
     }

@@ -211,6 +211,25 @@ export class FirestoreRest {
     return res.json();
   }
 
+  /**
+   * Calls one of the project's `onCall` functions as this user, the way the
+   * Firebase SDK does: POST `{data}` with the ID token, the answer in
+   * `result`. The function decides whether the bridge may (functions/src/auth.ts).
+   */
+  async callFunction(region: string, name: string, data: Record<string, unknown> = {}): Promise<unknown> {
+    const res = await fetch(`https://${region}-${this.config.projectId}.cloudfunctions.net/${name}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await this.token()}` },
+      body: JSON.stringify({ data }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const body = (await res.json().catch(() => ({}))) as { result?: unknown; error?: { message?: string; status?: string } };
+    if (!res.ok || body.error) {
+      throw new Error(`${name}: ${body.error?.message ?? body.error?.status ?? `HTTP ${res.status}`}`);
+    }
+    return body.result;
+  }
+
   async getDoc(path: string): Promise<Record<string, unknown> | null> {
     const doc = (await this.request(path)) as { fields?: Record<string, FirestoreValue> } | null;
     if (!doc) return null;

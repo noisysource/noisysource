@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
-import { requireOwnerOrAgent } from "../auth";
+import { requireHouseReader, requireOwnerOrAgent } from "../auth";
 import { agentModulesError } from "./legrandModules";
 
 const TOKEN_URL = "https://api.netatmo.com/oauth2/token";
@@ -42,10 +42,11 @@ async function getAccessToken(): Promise<{ token: string; homeId: string }> {
 
 /**
  * The home's layout: every module's name, type and room. Atlas needs it to
- * know what the ids in legrandGetStatus are.
+ * know what the ids in legrandGetStatus are. The bridge reads both too, for
+ * the television's dashboard (read only: requireHouseReader).
  */
 export const legrandGetHome = onCall(async (request) => {
-  requireOwnerOrAgent(request.auth);
+  requireHouseReader(request.auth);
   const { token, homeId } = await getAccessToken();
   const resp = await fetch(`${API_BASE}/homesdata?home_id=${homeId}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -55,7 +56,7 @@ export const legrandGetHome = onCall(async (request) => {
 });
 
 export const legrandGetStatus = onCall(async (request) => {
-  requireOwnerOrAgent(request.auth);
+  requireHouseReader(request.auth);
   const { token, homeId } = await getAccessToken();
   const resp = await fetch(`${API_BASE}/homestatus?home_id=${homeId}`, {
     headers: { Authorization: `Bearer ${token}` },

@@ -44,6 +44,32 @@ export function requireOwnerOrAgent(
 }
 
 /**
+ * The Pi bridge's own account (apps/noisysource/domotics-bridge, created
+ * verified by its deploy/create-bridge-user.sh; `isBridge` in the rules).
+ */
+export const BRIDGE_EMAIL = "domotics-bridge@kidclub.pt";
+
+/**
+ * For the two callables that only *read* the lights and blinds
+ * (legrandGetHome, legrandGetStatus): the owner, Atlas, or the bridge, which
+ * shows them on the television's dashboard (domotics-bridge/src/tv/). The
+ * bridge gets nothing that changes anything: legrandSetState and every other
+ * callable keep requireOwner / requireOwnerOrAgent.
+ */
+export function requireHouseReader(
+  auth: { token?: { email?: string; email_verified?: boolean } } | undefined,
+): "owner" | "agent" | "bridge" {
+  if (!auth) throw new HttpsError("unauthenticated", "Sign-in required");
+  const email = auth.token?.email;
+  if (auth.token?.email_verified === true) {
+    if (email === OWNER_EMAIL) return "owner";
+    if (email === AGENT_EMAIL) return "agent";
+    if (email === BRIDGE_EMAIL) return "bridge";
+  }
+  throw new HttpsError("permission-denied", "Only the owner, Atlas or the bridge can read this");
+}
+
+/**
  * Claude Code, the coding agent, when it works the Tasks kanban through the
  * kanban MCP server (mcp/kanban). Its own account, created verified like
  * Atlas's (domotics-bridge/deploy/create-agent-user.sh). It may use the

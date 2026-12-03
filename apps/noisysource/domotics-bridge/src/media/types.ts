@@ -44,6 +44,22 @@ export interface MediaConfig {
   cameras: CameraConfig[];
 }
 
+/**
+ * A one-tap shortcut on a TV, made in the app and kept by the bridge
+ * (media-state.json): switch the TV on if needed, open an app, then press the
+ * keys that get to the channel or the profile ("5", "ENTER").
+ */
+export interface TvShortcut {
+  id: string;
+  name: string;
+  /** webOS app id, e.g. `netflix`. */
+  appId: string;
+  /** Remote keys pressed after the app has opened, in order. */
+  keys: string[];
+  /** Seconds to give the app to open before the first key (2–30). */
+  wait: number;
+}
+
 export type TvPower = 'on' | 'standby' | 'screen_off' | 'screen_saver' | 'off' | 'unknown';
 
 export interface TvState {
@@ -64,6 +80,11 @@ export interface TvState {
   appId?: string;
   inputs: Array<{ id: string; label: string }>;
   apps: Array<{ id: string; title: string }>;
+  /** The bridge can open the house dashboard in this TV's browser (`{code: 'open', value: 'dashboard'}`). */
+  dashboard?: boolean;
+  shortcuts?: TvShortcut[];
+  /** The shortcut being run right now (its name), while the TV wakes and the app opens. */
+  doing?: string;
   error?: string;
   lastSeen?: number;
 }
@@ -99,6 +120,13 @@ export interface CameraState {
   ptz: boolean;
   /** go2rtc has a stream for it, so live view and snapshots can work. */
   live: boolean;
+  /**
+   * Motion on this camera shows a notice on the TV (media/motion.ts). Absent
+   * when there is no TV to show it on.
+   */
+  alerts?: boolean;
+  /** When the camera last reported motion (ms). */
+  lastMotion?: number;
   error?: string;
   lastSeen?: number;
 }

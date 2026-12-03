@@ -6,6 +6,16 @@
 
 export type TvPower = 'on' | 'standby' | 'screen_off' | 'screen_saver' | 'off' | 'unknown';
 
+/** A one-tap TV shortcut kept by the bridge: the TV on, an app open, then a few remote keys. */
+export interface TvShortcut {
+  id: string;
+  name: string;
+  appId: string;
+  keys: string[];
+  /** Seconds the app gets to open before the first key. */
+  wait: number;
+}
+
 export interface TvState {
   id: string;
   name: string;
@@ -19,6 +29,12 @@ export interface TvState {
   appId?: string;
   inputs: Array<{ id: string; label: string }>;
   apps: Array<{ id: string; title: string }>;
+  /** The bridge can open the house dashboard in this TV's browser. Absent on an older bridge. */
+  dashboard?: boolean;
+  /** Absent on an older bridge: then the card offers no shortcuts. */
+  shortcuts?: TvShortcut[];
+  /** The shortcut being run right now, by name. */
+  doing?: string;
   error?: string;
   lastSeen?: number;
 }
@@ -48,6 +64,9 @@ export interface CameraState {
   online: boolean;
   ptz: boolean;
   live: boolean;
+  /** Movement on this camera shows a notice on the TV. Absent when the bridge isn't watching it. */
+  alerts?: boolean;
+  lastMotion?: number;
   error?: string;
   lastSeen?: number;
 }
