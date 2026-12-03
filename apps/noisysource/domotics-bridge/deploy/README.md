@@ -368,6 +368,21 @@ it first from a computer on the house network.
 - No sign-in: anyone on the house Wi-Fi can open the page, as with `/state`.
   Nothing on it changes anything.
 
+### 8. TV favourites and movement notices
+
+Both come with the bridge build; nothing to install.
+
+- **Favourites** are made in the app (the TV card, the pencil) and kept in
+  `media-state.json` next to `lib/`, with the TV's pairing key. A favourite
+  switches the TV on if needed, opens an app and presses the saved remote keys.
+- **Movement notices:** with at least one TV and one camera configured, the
+  bridge watches the cameras for movement (ONVIF events, port 2020, the same
+  camera account) and shows "Movimento: <camera>" on the TVs that are on.
+  Motion detection has to be on in the Tapo app. One notice per camera every
+  2 minutes; each camera has a switch in the app; `MOTION_ALERTS=0` in
+  `bridge.env` stops the watching altogether. In the log: `[motion] …` when a
+  camera can't be watched, `[media] Movimento: … (shown on the TV)` otherwise.
+
 ## Afterwards
 
 - `journalctl -u domotics-bridge -n 50` — recent logs

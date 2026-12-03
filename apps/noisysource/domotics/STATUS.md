@@ -2,7 +2,15 @@
 
 > Read this first when you start a session on this app. Update it before you sign off, even mid-task — this is Renato's re-entry point after a context switch, not a changelog.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
+
+## ▶️ Now (3/12): TV favourites and movement notices (branch `agent/domotics-tv-shortcuts`, PR into `staging`, stacked on the dashboard PR #228)
+Renato asked for two things on 3/12. Built, **not tried on the television or against the cameras**.
+- **Favourites** ("I click a lot before I get to the news": TV on, the MEO app, then channel 5 for SIC Notícias; also Netflix, Disney+). The TV card gets "Favoritos": one tap switches the TV on if it's off (Wake-on-LAN, up to 45 s), opens the app, waits, then presses the remote keys saved with it. He makes them himself with the pencil, TV on: pick the app, name the button, tap the keys he'd press on the remote (digits, arrows, OK, Voltar), choose how long the app gets to open. Kept by the bridge in `media-state.json` on the Pi (not Firestore, no new rules; at most 12 per TV; lost if the Pi's card is rewritten). Commands: `shortcut`, `shortcut_save`, `shortcut_delete` (`media/lgtv-logic.ts`, `lgtv.ts` `runShortcut`).
+- **Movement notices**: when a camera reports movement, the TVs that are on show a short text notice ("Movimento: Entrada"). Both cameras, as he asked ("let's see if it gets annoying"); each camera's card has a switch ("Avisa no televisor"), and `MOTION_ALERTS=0` in `bridge.env` turns it all off. At most one notice per camera every 2 minutes; the TV is never woken. The bridge watches each camera over ONVIF events on the LAN (`media/motion.ts`: a pull-point subscription, long requests, a doubling wait up to 10 minutes when a camera doesn't answer). **This is the one part of media/ that runs all the time.**
+- **Not verified, check on first use:** that the Tapo cameras offer ONVIF events and word them as `hasMotion` expects (motion detection has to be on in the Tapo app); that the TV shows `createToast` notices; whether the MEO app takes digit keys for a channel (if not, he records the arrow presses instead); the timing after a cold start (the wait is per favourite).
+- **Left for Renato:** merge #228 then this PR, deploy the bridge to the Pi, make the favourites in the app.
+- **Not built:** the camera picture taking over the screen on movement (a notice can't carry a picture; opening the browser would interrupt what's on).
 
 ## ▶️ Now (2/12, night): the house dashboard on the television (branch `agent/domotics-tv-dashboard`, PR into `staging`)
 Renato paired the LG TV on 2/12 (`tv:sala`, 192.168.1.86; the app's remote works) and asked for a dashboard on it: the house (heating, energy, lights), the Teslas and the cameras. FinHub figures on the TV are for later and need his decision on which numbers (anyone in the living room sees them). Built, **not tried on the television**: the layout was checked in desktop Chrome at 1920×1080 and 1280×720 with stand-in data only.

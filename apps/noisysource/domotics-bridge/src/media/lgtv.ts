@@ -2,10 +2,11 @@ import { join } from 'node:path';
 import type LGTVType from 'lgtv2';
 import { probe, withTimeout } from './net';
 import {
+  withShortcut,
   parseTvCommands, readApps, readInputs, readPower, readVolume, type TvAction,
 } from './lgtv-logic';
 import type { MediaStore } from './store';
-import type { MediaCommand, TvConfig, TvState } from './types';
+import type { MediaCommand, TvConfig, TvShortcut, TvState } from './types';
 
 /**
  * LG webOS TV over its local SSAP WebSocket (wss://tv:3001, ws://tv:3000 on
@@ -38,6 +39,12 @@ const PAIR_WINDOW_MS = 60_000;
 const IDLE_CLOSE_MS = 90_000;
 /** Inputs and installed apps barely change; re-read them now and then, not every poll. */
 const CATALOGUE_EVERY_MS = 10 * 60_000;
+/** After Wake-on-LAN: how long the TV may take to answer, and how long to let it settle before opening an app. */
+const WAKE_MAX_MS = 45_000;
+const WAKE_SETTLE_MS = 4_000;
+/** Between two key presses of a shortcut: an app drops keys sent faster than it redraws. */
+const KEY_GAP_MS = 700;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const POINTER_SOCKET = 'ssap://com.webos.service.networkinput/getPointerInputSocket';
 
 const MEDIA_URI: Record<string, string> = {
@@ -53,10 +60,13 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
   let idleTimer: NodeJS.Timeout | null = null;
   let prompting = false;
   let lastError: string | undefined;
+  /** The shortcut under way, by name; one at a time. */
+  let doing: string | undefined;
   let catalogue: { inputs: TvState['inputs']; apps: TvState['apps']; at: number } = { inputs: [], apps: [], at: 0 };
   let last: TvState = {
     id: `tv:${config.id}`, name: config.name, online: false, paired: !!store.tvKey(config.id),
     prompting: false, canWake: !!config.mac, power: 'unknown', inputs: [], apps: [], dashboard: !!dashboardUrl,
+    shortcuts: store.shortcuts(config.id),
   };
 
   function close() {
@@ -74,8 +84,18 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
     idleTimer = setTimeout(close, IDLE_CLOSE_MS);
   }
 
+  /** A connection being made, shared: a second caller must not tear down the first one's socket. */
+  let opening: Promise<LGTVType> | null = null;
+
   function open(allowPrompt: boolean): Promise<LGTVType> {
     if (tv?.connected) { touch(); return Promise.resolve(tv); }
+    if (opening) return opening;
+    const p = connect(allowPrompt).finally(() => { if (opening === p) opening = null; });
+    opening = p;
+    return p;
+  }
+
+  function connect(allowPrompt: boolean): Promise<LGTVType> {
     close();
     const key = store.tvKey(config.id);
     if (!key && !allowPrompt) return Promise.reject(new Error('not paired'));
@@ -145,7 +165,7 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
         .catch(() => undefined);
       if (Date.now() - catalogue.at > CATALOGUE_EVERY_MS) {
         const inputs = readInputs(await ask(t, 'ssap://tv/getExternalInputList').catch(() => undefined));
-        const apps = readApps(await ask(t, 'ssap://com.webos.applicationManager/listLaunchPoints').catch(() => undefined));
+        const apps = readApps(await ask(t, 'ssap://com.webos.applicationManager/listLaunchPoints').catch(() => undefined), 40);
         if (inputs.length || apps.length) catalogue = { inputs, apps, at: Date.now() };
       }
       lastError = undefined;
@@ -176,6 +196,73 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
     await LGTV.wake(macs, { address: subnet });
   }
 
+  async function press(t: LGTVType, name: string) {
+    if (!pointer) pointer = await withTimeout(t.getSocket(POINTER_SOCKET), REQUEST_TIMEOUT_MS, 'pointer socket');
+    pointer.send('button', { name });
+  }
+
+  /**
+   * One tap in the app: the TV on if it isn't, the app open, then the keys.
+   * Runs on its own (a cold TV takes most of a minute) so the command that
+   * started it is answered at once; `doing` tells the app it's under way and
+   * a failure lands in the card's error line.
+   */
+  async function runShortcut(sc: TvShortcut) {
+    if (doing) throw new Error(`"${doing}" is still running`);
+    doing = sc.name;
+    lastError = undefined;
+    try {
+      let t: LGTVType;
+      try {
+        // Off is the usual case: find out in a second rather than waiting out a connection.
+        if (!tv?.connected && !(await probe(config.ip, 3001) || await probe(config.ip, 3000))) throw new Error('off');
+        t = await open(false);
+      } catch {
+        await wake();
+        const until = Date.now() + WAKE_MAX_MS;
+        for (;;) {
+          await sleep(3000);
+          try { t = await open(false); break; } catch (err) {
+            if (Date.now() > until) throw new Error(`o televisor não ligou (${(err as Error).message})`);
+          }
+        }
+        await sleep(WAKE_SETTLE_MS);
+      }
+      await ask(t, 'ssap://system.launcher/launch', { id: sc.appId });
+      if (sc.keys.length) {
+        await sleep(sc.wait * 1000);
+        for (const key of sc.keys) {
+          // The socket can have closed while the app was opening (idle timer, a hiccup): reopen rather than fail.
+          await press(tv?.connected ? tv : await open(false), key);
+          await sleep(KEY_GAP_MS);
+        }
+      }
+      console.log(`[tv] ${config.name}: shortcut "${sc.name}" done`);
+    } catch (err) {
+      lastError = `Atalho "${sc.name}": ${(err as Error).message}`;
+      console.warn(`[tv] ${config.name}: shortcut "${sc.name}" failed:`, (err as Error).message);
+    } finally {
+      doing = undefined;
+    }
+  }
+
+  /**
+   * A short notice over whatever is on the screen (a camera saw movement).
+   * Only when the TV is already on and paired: it never wakes the TV, and a TV
+   * that is off is the normal case, not an error. True when it was shown.
+   */
+  async function notify(message: string): Promise<boolean> {
+    if (!store.tvKey(config.id)) return false;
+    if (!tv?.connected && !(await probe(config.ip, 3001) || await probe(config.ip, 3000))) return false;
+    try {
+      await ask(await open(false), 'ssap://system.notifications/createToast', { message: message.slice(0, 60) });
+      return true;
+    } catch (err) {
+      console.warn(`[tv] ${config.name}: notice not shown:`, (err as Error).message);
+      return false;
+    }
+  }
+
   async function run(action: TvAction) {
     switch (action.kind) {
       case 'pair':
@@ -187,6 +274,19 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
         store.setTvKey(config.id, undefined);
         close();
         return;
+      case 'shortcutSave':
+        store.setShortcuts(config.id, withShortcut(store.shortcuts(config.id), action.shortcut));
+        return;
+      case 'shortcutDelete':
+        store.setShortcuts(config.id, store.shortcuts(config.id).filter(x => x.id !== action.id));
+        return;
+      case 'shortcut': {
+        const sc = store.shortcuts(config.id).find(x => x.id === action.id);
+        if (!sc) throw new Error('unknown shortcut');
+        if (doing) throw new Error(`"${doing}" is still running`);
+        void runShortcut(sc);
+        return;
+      }
       case 'power':
         if (action.on) {
           if (tv?.connected) return;
@@ -213,11 +313,7 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
         // Opens the TV's own browser on the page; the TV must be on.
         await ask(t, 'ssap://system.launcher/open', { target: dashboardUrl });
         break;
-      case 'button': {
-        if (!pointer) pointer = await withTimeout(t.getSocket(POINTER_SOCKET), REQUEST_TIMEOUT_MS, 'pointer socket');
-        pointer.send('button', { name: action.name });
-        break;
-      }
+      case 'button': await press(t, action.name); break;
     }
   }
 
@@ -227,7 +323,11 @@ export function createTv(config: TvConfig, store: MediaStore, macDir: string, da
     for (const a of actions) await run(a);
   }
 
-  return { id: `tv:${config.id}`, read, command, close, current: () => ({ ...last, prompting }) };
+  const current = (): TvState => ({
+    ...last, prompting, shortcuts: store.shortcuts(config.id), doing, error: lastError ?? last.error,
+  });
+
+  return { id: `tv:${config.id}`, name: config.name, read, command, notify, close, current };
 }
 
 export type Tv = ReturnType<typeof createTv>;

@@ -5,6 +5,7 @@ import { createMediaStore } from './store';
 import { createTv, type Tv } from './lgtv';
 import { createRoomba, type Roomba } from './roomba';
 import { createCamera, go2rtcStreams, parseRtcOffer, type Camera } from './tapo';
+import { watchMotion, type MotionWatcher } from './motion';
 import type { MediaCommand, MediaState } from './types';
 
 /**
@@ -75,6 +76,8 @@ export function createMedia(opts: MediaOptions) {
   const lastSnapshotAt = new Map<string, number>();
   let snapshotDay = '';
   let snapshotsToday = 0;
+  /** Per camera id (`cam:x`): the watch for movement, when there is a TV to show it on. */
+  const motion = new Map<string, MotionWatcher>();
   const lastRtcAt = new Map<string, number>();
   let rtcDay = '';
   let rtcToday = 0;
@@ -90,7 +93,11 @@ export function createMedia(opts: MediaOptions) {
     return {
       tvs: tvs.map(t => t.current()),
       roombas: roombas.map(r => r.current()),
-      cameras: cameras.map(c => c.current()),
+      cameras: cameras.map(c => {
+        const w = motion.get(c.id);
+        if (!w) return c.current();
+        return { ...c.current(), alerts: store.alertsOn(c.id.slice(4)), lastMotion: w.lastMotion() };
+      }),
       liveBase: opts.liveBase,
       rtc: opts.relay && !!opts.db && opts.go2rtcLocal !== null,
       updatedAt,
@@ -108,7 +115,19 @@ export function createMedia(opts: MediaOptions) {
     }
     console.log(`[media] ${tvs.length} TV, ${roombas.length} Roomba, ${cameras.length} cameras` +
       (opts.go2rtcLocal ? ` (go2rtc at ${opts.go2rtcLocal})` : ', no go2rtc'));
+    // Movement on a camera shows a notice on the TVs that are on. Without a TV there is nowhere to show it.
+    if (tvs.length > 0 && process.env.MOTION_ALERTS !== '0') {
+      for (const c of config.cameras) {
+        motion.set(`cam:${c.id}`, watchMotion(c, () => void announce(`Movimento: ${c.name}`), () => store.alertsOn(c.id)));
+      }
+      if (config.cameras.length) console.log(`[media] watching ${config.cameras.length} cameras for movement`);
+    }
     void loop();
+  }
+
+  async function announce(message: string) {
+    const shown = await Promise.all(tvs.map(t => t.notify(message)));
+    console.log(`[media] ${message}${shown.some(Boolean) ? ' (shown on the TV)' : ' (no TV on)'}`);
   }
 
   async function poll() {
@@ -150,7 +169,7 @@ export function createMedia(opts: MediaOptions) {
     const s = state();
     const { updatedAt: _u, ...rest } = s;
     // lastSeen moves every poll; it doesn't make a change worth a write by itself.
-    const fingerprint = JSON.stringify(rest, (k, v) => (k === 'lastSeen' ? undefined : v));
+    const fingerprint = JSON.stringify(rest, (k, v) => (k === 'lastSeen' || k === 'lastMotion' ? undefined : v));
     if (!force && (fingerprint === lastFingerprint || Date.now() - lastPublishAt < PUBLISH_MIN_GAP_MS)) return;
     try {
       await opts.db.setDoc(MEDIA_STATE_DOC, {
@@ -174,6 +193,16 @@ export function createMedia(opts: MediaOptions) {
     const d = all().find(x => x.id === deviceId);
     if (!d) throw new Error(`unknown device ${deviceId}`);
     watchedAt = Date.now();
+    // The motion notices' switch is the bridge's own, not something sent to the camera.
+    const alerts = commands.find(c => c?.code === 'alerts');
+    if (alerts && deviceId.startsWith('cam:')) {
+      if (typeof alerts.value !== 'boolean') throw new Error('alerts takes true or false');
+      store.setAlerts(deviceId.slice(4), alerts.value);
+      console.log(`[media] ${deviceId} motion notices ${alerts.value ? 'on' : 'off'}`);
+      updatedAt = Date.now();
+      await publish(true);
+      return;
+    }
     await queue(d.id)(async () => {
       await d.command(commands);
       console.log(`[media] ${deviceId} <- ${JSON.stringify(commands)}`);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Video } from 'lucide-react';
+import { Bell, BellOff, Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Video } from 'lucide-react';
 import type { CameraState } from '../../data/mediaData';
 import type { LiveView } from '../../lib/liveView';
 import { Btn, CardHeader, card } from './parts';
@@ -151,6 +151,19 @@ export default function CameraCard({ camera, live, openLive, snapshot, autoSnaps
           </div>
         )}
       </div>
+      {camera.alerts !== undefined && (
+        <div className="flex items-center gap-2">
+          <Btn wide active={camera.alerts} disabled={busy} onClick={() => send([{ code: 'alerts', value: !camera.alerts }])}>
+            {camera.alerts ? <Bell size={16} /> : <BellOff size={16} />}
+            {camera.alerts ? 'Avisa no televisor' : 'Sem avisos no televisor'}
+          </Btn>
+          {camera.lastMotion && (
+            <span className="text-xs text-zinc-500">
+              Último movimento {new Date(camera.lastMotion).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

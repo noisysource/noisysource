@@ -27,8 +27,19 @@ export function usernameToken(username: string, password: string, nonce?: Uint8A
   return { digest, nonce: n.toString('base64'), created: createdIso, username };
 }
 
-export function envelope(body: string, username: string, password: string, nonce?: Uint8Array, created?: Date) {
+/**
+ * `addressing`: WS-Addressing headers, which the event calls to a subscription
+ * need (the camera tells subscriptions apart by `To`).
+ */
+export function envelope(
+  body: string, username: string, password: string, nonce?: Uint8Array, created?: Date,
+  addressing?: { action: string; to: string },
+) {
   const t = usernameToken(username, password, nonce, created);
+  const wsa = addressing
+    ? `<wsa:Action xmlns:wsa="http://www.w3.org/2005/08/addressing">${xmlEscape(addressing.action)}</wsa:Action>` +
+      `<wsa:To xmlns:wsa="http://www.w3.org/2005/08/addressing">${xmlEscape(addressing.to)}</wsa:To>`
+    : '';
   return '<?xml version="1.0" encoding="UTF-8"?>' +
     '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">' +
     '<s:Header><Security s:mustUnderstand="1" xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">' +
@@ -39,7 +50,7 @@ export function envelope(body: string, username: string, password: string, nonce
     '<Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">' +
     `${t.nonce}</Nonce>` +
     `<Created xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">${t.created}</Created>` +
-    '</UsernameToken></Security></s:Header>' +
+    `</UsernameToken></Security>${wsa}</s:Header>` +
     `<s:Body xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">${body}</s:Body>` +
     '</s:Envelope>';
 }
@@ -68,4 +79,52 @@ export function firstProfileToken(xml: string): string | undefined {
 export function faultReason(xml: string): string | undefined {
   if (!/<(?:\w+:)?Fault\b/.test(xml)) return undefined;
   return xml.match(/<(?:\w+:)?Text\b[^>]*>([^<]*)</)?.[1]?.trim() || 'SOAP fault';
+}
+
+// ── Events (motion) ─────────────────────────────────────────────────────────
+// A pull-point subscription: the bridge asks the camera to keep a list of what
+// happens, then collects it with a request the camera holds open until there is
+// something to say. Nothing has to reach the Pi from the camera's side.
+
+const EVENTS_NS = 'http://www.onvif.org/ver10/events/wsdl';
+export const EVENT_ACTIONS = {
+  create: `${EVENTS_NS}/EventPortType/CreatePullPointSubscriptionRequest`,
+  pull: `${EVENTS_NS}/PullPointSubscription/PullMessagesRequest`,
+  unsubscribe: 'http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/UnsubscribeRequest',
+};
+
+export const createPullPointBody = (seconds: number) =>
+  `<CreatePullPointSubscription xmlns="${EVENTS_NS}"><InitialTerminationTime>PT${seconds}S</InitialTerminationTime></CreatePullPointSubscription>`;
+
+export const pullMessagesBody = (seconds: number) =>
+  `<PullMessages xmlns="${EVENTS_NS}"><Timeout>PT${seconds}S</Timeout><MessageLimit>20</MessageLimit></PullMessages>`;
+
+export const unsubscribeBody = () => '<Unsubscribe xmlns="http://docs.oasis-open.org/wsn/b-2"/>';
+
+/** Where the new subscription lives, from a CreatePullPointSubscription answer. Only an http address on `host` is accepted. */
+export function subscriptionAddress(xml: string, host: string): string | undefined {
+  const ref = xml.match(/<(?:\w+:)?SubscriptionReference\b[\s\S]*?<(?:\w+:)?Address\b[^>]*>([^<]+)</)?.[1]?.trim();
+  if (!ref) return undefined;
+  try {
+    const u = new URL(ref.replace(/&amp;/g, '&'));
+    return u.protocol === 'http:' && u.hostname === host ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether a PullMessages answer reports movement starting: a notification on
+ * a motion or person topic whose data item is true. Cameras word the topic
+ * differently (CellMotionDetector/Motion, MotionAlarm, PeopleDetector/People);
+ * the end of movement (`false`) and every other topic are ignored.
+ */
+export function hasMotion(xml: string): boolean {
+  const messages = xml.split(/<(?:\w+:)?NotificationMessage\b/).slice(1);
+  return messages.some(m => {
+    const topic = m.match(/<(?:\w+:)?Topic\b[^>]*>([^<]*)</)?.[1] ?? '';
+    if (!/motion|people|person/i.test(topic)) return false;
+    const data = m.match(/<(?:\w+:)?Data\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Data>/)?.[1] ?? '';
+    return /<(?:\w+:)?SimpleItem\b[^>]*\bValue="true"/i.test(data);
+  });
 }

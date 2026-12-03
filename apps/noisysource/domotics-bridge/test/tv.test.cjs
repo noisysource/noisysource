@@ -4,7 +4,13 @@
 const assert = require('node:assert/strict');
 const { climateOf, energyOf, lightsOf, carsOf, createTvDashboard } = require('../lib/tv/data.js');
 const { TV_PAGE } = require('../lib/tv/page.js');
-const { parseTvCommands } = require('../lib/media/lgtv-logic.js');
+const { parseTvCommands, parseShortcut, withShortcut, MAX_SHORTCUTS } = require('../lib/media/lgtv-logic.js');
+const { createMediaStore } = require('../lib/media/store.js');
+const { hasMotion, subscriptionAddress, envelope, EVENT_ACTIONS } = require('../lib/media/onvif.js');
+const { watchMotion, MIN_GAP_MS } = require('../lib/media/motion.js');
+const { mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { startHttp } = require('../lib/http.js');
 
 const tests = [];
@@ -148,6 +154,133 @@ test('the page: plain script, nothing to press, and only the bridge and go2rtc a
 test('the TV opens the dashboard and nothing else', () => {
   assert.deepEqual(parseTvCommands([{ code: 'open', value: 'dashboard' }]), [{ kind: 'dashboard' }]);
   assert.deepEqual(parseTvCommands([{ code: 'open', value: 'http://evil.example/' }, { code: 'open', value: true }]), []);
+});
+
+// ── Shortcuts ───────────────────────────────────────────────────────────────
+test('a shortcut is an app and a few remote keys, nothing freer', () => {
+  assert.deepEqual(parseShortcut({ name: ' SIC Notícias ', appId: 'com.meo.tv', keys: ['5', 'ENTER'], wait: 6 }, 'newid123'),
+    { id: 'newid123', name: 'SIC Notícias', appId: 'com.meo.tv', keys: ['5', 'ENTER'], wait: 6 });
+  assert.deepEqual(parseShortcut({ id: 'abcd1234', name: 'Netflix', appId: 'netflix' }, 'x'),
+    { id: 'abcd1234', name: 'Netflix', appId: 'netflix', keys: [], wait: 8 });
+  assert.equal(parseShortcut({ name: 'x', appId: 'netflix', wait: 999 }, 'newid123').wait, 30);
+  assert.equal(parseShortcut({ name: '<b>x</b>', appId: 'netflix' }, 'newid123').name, 'bx/b');
+  assert.equal(parseShortcut({ name: '', appId: 'netflix' }, 'n'), null);
+  assert.equal(parseShortcut({ name: 'x', appId: 'http://evil/' }, 'n'), null);
+  assert.equal(parseShortcut({ name: 'x', appId: 'netflix', keys: ['POWER'] }, 'n'), null, 'only known keys');
+  assert.equal(parseShortcut({ name: 'x', appId: 'netflix', keys: Array(13).fill('1') }, 'n'), null);
+  assert.equal(parseShortcut('netflix', 'n'), null);
+});
+
+test('shortcut commands: run, save, delete', () => {
+  assert.deepEqual(parseTvCommands([{ code: 'shortcut', value: 'abcd1234' }]), [{ kind: 'shortcut', id: 'abcd1234' }]);
+  assert.deepEqual(parseTvCommands([{ code: 'shortcut_delete', value: 'abcd1234' }]), [{ kind: 'shortcutDelete', id: 'abcd1234' }]);
+  const [save] = parseTvCommands([{ code: 'shortcut_save', value: { name: 'Disney+', appId: 'com.disney.disneyplus-prod' } }]);
+  assert.equal(save.kind, 'shortcutSave');
+  assert.match(save.shortcut.id, /^[a-z0-9]{8}/);
+  assert.deepEqual(parseTvCommands([{ code: 'shortcut', value: '../x' }, { code: 'shortcut_save', value: { name: 'x' } }]), []);
+  const a = { id: 'aaaa1111', name: 'A', appId: 'a', keys: [], wait: 8 };
+  assert.deepEqual(withShortcut([a], { ...a, name: 'A2' }), [{ ...a, name: 'A2' }], 'a known id is replaced');
+  assert.equal(withShortcut([a], { ...a, id: 'bbbb2222' }).length, 2);
+  const full = Array.from({ length: MAX_SHORTCUTS }, (_, i) => ({ ...a, id: `id${String(i).padStart(6, '0')}` }));
+  assert.throws(() => withShortcut(full, { ...a, id: 'zzzz9999' }), /at most/);
+});
+
+test('the store keeps shortcuts and the notices switch, and still reads an old file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'store-'));
+  const path = join(dir, 'media-state.json');
+  writeFileSync(path, JSON.stringify({ tvKeys: { sala: 'KEY' } }));   // as written before shortcuts existed
+  const store = createMediaStore(path);
+  assert.equal(store.tvKey('sala'), 'KEY');
+  assert.deepEqual(store.shortcuts('sala'), []);
+  assert.equal(store.alertsOn('entrada'), true, 'notices are on unless switched off');
+  store.setShortcuts('sala', [{ id: 'aaaa1111', name: 'Netflix', appId: 'netflix', keys: [], wait: 8 }]);
+  store.setAlerts('cozinha', false);
+  const again = createMediaStore(path);
+  assert.equal(again.tvKey('sala'), 'KEY');
+  assert.equal(again.shortcuts('sala')[0].name, 'Netflix');
+  assert.equal(again.alertsOn('cozinha'), false);
+  assert.equal(again.alertsOn('entrada'), true);
+  again.setAlerts('cozinha', true);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).alertsOff, {});
+});
+
+// ── Movement ────────────────────────────────────────────────────────────────
+const note = (topic, name, value) =>
+  '<wsnt:NotificationMessage><wsnt:Topic Dialect="x">' + topic + '</wsnt:Topic><wsnt:Message><tt:Message UtcTime="2026-12-03T19:00:00Z">' +
+  '<tt:Source><tt:SimpleItem Name="VideoSourceConfigurationToken" Value="vsconf"/><tt:SimpleItem Name="Rule" Value="MyMotionDetectorRule"/></tt:Source>' +
+  '<tt:Data><tt:SimpleItem Name="' + name + '" Value="' + value + '"/></tt:Data></tt:Message></wsnt:Message></wsnt:NotificationMessage>';
+const pulled = (...notes) => '<s:Envelope><s:Body><tev:PullMessagesResponse><tev:CurrentTime>x</tev:CurrentTime>' + notes.join('') + '</tev:PullMessagesResponse></s:Body></s:Envelope>';
+
+test('movement is a motion or person topic turning true, and nothing else', () => {
+  assert.equal(hasMotion(pulled(note('tns1:RuleEngine/CellMotionDetector/Motion', 'IsMotion', 'true'))), true);
+  assert.equal(hasMotion(pulled(note('tns1:RuleEngine/PeopleDetector/People', 'IsPeople', 'true'))), true);
+  assert.equal(hasMotion(pulled(note('tns1:RuleEngine/CellMotionDetector/Motion', 'IsMotion', 'false'))), false, 'the end of movement');
+  assert.equal(hasMotion(pulled(note('tns1:RuleEngine/TamperDetector/Tamper', 'IsTamper', 'true'))), false);
+  assert.equal(hasMotion(pulled()), false, 'nothing happened');
+  assert.equal(hasMotion(pulled(note('tns1:Device/x', 'a', 'true'), note('tns1:VideoSource/MotionAlarm', 'State', 'true'))), true);
+});
+
+test('the subscription address must be the camera itself', () => {
+  const answer = a => '<tev:CreatePullPointSubscriptionResponse><tev:SubscriptionReference><wsa5:Address>' + a + '</wsa5:Address></tev:SubscriptionReference></tev:CreatePullPointSubscriptionResponse>';
+  assert.equal(subscriptionAddress(answer('http://192.168.1.155:2020/event-0_2020'), '192.168.1.155'), 'http://192.168.1.155:2020/event-0_2020');
+  assert.equal(subscriptionAddress(answer('http://203.0.113.9/steal'), '192.168.1.155'), undefined);
+  assert.equal(subscriptionAddress(answer('file:///etc/passwd'), '192.168.1.155'), undefined);
+  assert.equal(subscriptionAddress('<x/>', '192.168.1.155'), undefined);
+  const env = envelope('<a/>', 'u', 'p', undefined, undefined, { action: EVENT_ACTIONS.pull, to: 'http://192.168.1.155:2020/event-0_2020' });
+  assert.ok(env.includes('<wsa:To xmlns:wsa="http://www.w3.org/2005/08/addressing">http://192.168.1.155:2020/event-0_2020</wsa:To>'));
+  assert.ok(!envelope('<a/>', 'u', 'p').includes('wsa:'), 'pan/tilt calls are unchanged');
+});
+
+test('watching a camera: one notice per burst, off when switched off, patient when the camera is away', async () => {
+  let t = 1_000_000;
+  const asked = [];
+  const sleeps = [];
+  let script = [];
+  let on = true;
+  let notices = 0;
+  let watcher;
+  const cfg = { id: 'entrada', name: 'Entrada', ip: '192.168.1.155', username: 'cam', password: 'pw' };
+  const sub = '<r><tev:SubscriptionReference><a:Address>http://192.168.1.155:2020/event-1</a:Address></tev:SubscriptionReference></r>';
+  const fetchStub = async (url, init) => {
+    const kind = init.body.includes('CreatePullPointSubscription') ? 'create' : init.body.includes('PullMessages') ? 'pull' : 'unsubscribe';
+    asked.push(`${kind} ${url}`);
+    assert.ok(!init.body.includes('>pw<'), 'the password is never sent in the clear');
+    if (kind === 'unsubscribe') return { ok: true, text: async () => '<ok/>' };
+    const step = script.shift();
+    if (!step) { watcher.stop(); throw new Error('script over'); }
+    t += step.takes ?? 20_000;
+    if (step.fail) throw new Error(step.fail);
+    return { ok: true, text: async () => (kind === 'create' ? sub : step.xml) };
+  };
+  const motion = pulled(note('tns1:RuleEngine/CellMotionDetector/Motion', 'IsMotion', 'true'));
+  script = [
+    { takes: 100 },                       // create
+    { xml: pulled() },                    // quiet
+    { xml: motion },                      // movement: a notice
+    { xml: motion },                      // 20 s later, still moving: no second notice
+    { xml: pulled(), takes: MIN_GAP_MS }, // two minutes pass
+    { xml: motion },                      // a new notice
+    { fail: 'fetch failed' },             // the camera goes away
+    { fail: 'fetch failed' },             // create fails: wait, doubled
+  ];
+  watcher = watchMotion(cfg, () => { notices++; }, () => on,
+    { fetch: fetchStub, now: () => t, sleep: async ms => { sleeps.push(ms); t += ms; } });
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(notices, 2);
+  assert.equal(asked[0], 'create http://192.168.1.155:2020/onvif/service');
+  assert.equal(asked[1], 'pull http://192.168.1.155:2020/event-1');
+  assert.ok(asked.includes('unsubscribe http://192.168.1.155:2020/event-1'), 'a dropped subscription is given back');
+  assert.deepEqual(sleeps.filter(ms => ms >= 15_000).slice(0, 2), [15_000, 30_000], 'the wait doubles');
+  assert.match(watcher.error(), /fetch failed|script over/);
+  assert.ok(watcher.lastMotion() > 1_000_000);
+
+  // Switched off in the app: nothing is asked of the camera at all.
+  asked.length = 0; on = false; let idle = 0;
+  const off = watchMotion(cfg, () => { notices++; }, () => on,
+    { fetch: fetchStub, now: () => t, sleep: async () => { if (++idle >= 3) off.stop(); } });
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(asked, []);
+  assert.equal(notices, 2);
 });
 
 test('HTTP: /tv and /tv/data', async () => {
