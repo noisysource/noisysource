@@ -123,7 +123,7 @@ export default function FamilyBills({ bills, onChanged }: {
       ) : (
         <>
           {visible.length > 0 && (
-            <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
+            <div className="bg-white border border-gray-200 rounded-2xl divide-y divide-gray-100">
               {visible.map(b => {
                 const tag = STATUS_TAG[b.status] ?? { label: b.status, cls: 'bg-gray-100 text-gray-600' };
                 const overdue = isOverdue(b);

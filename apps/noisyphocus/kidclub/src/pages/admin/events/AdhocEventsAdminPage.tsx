@@ -29,7 +29,7 @@ export default function AdhocEventsAdminPage() {
       <div className="md:w-72 shrink-0 bg-gray-50 border-b md:border-b-0 md:border-r border-gray-200 flex flex-col print:hidden">
         <div className="p-4 border-b border-gray-200 flex items-center justify-between">
           <h2 className="font-semibold text-gray-800">Eventos</h2>
-          <button onClick={() => setSelectedId('new')} className="text-sm bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700">+ Novo</button>
+          <button onClick={() => setSelectedId('new')} className="text-sm bg-indigo-600 text-white px-3 py-1 rounded-full hover:bg-indigo-700 font-bold">+ Novo</button>
         </div>
         <div className="overflow-y-auto flex-1 max-h-64 md:max-h-none">
           {events === null ? (
@@ -66,7 +66,7 @@ export default function AdhocEventsAdminPage() {
           </div>
         ) : (
           <>
-            <section className="bg-white rounded-lg border border-gray-200 p-4 print:hidden">
+            <section className="bg-white rounded-2xl border border-gray-200 p-4 print:hidden">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-lg font-semibold text-gray-800">{selected ? selected.name : 'Novo evento'}</h2>
                 {selected?.published && (
@@ -81,7 +81,7 @@ export default function AdhocEventsAdminPage() {
               />
             </section>
             {selected && (
-              <section className="bg-white rounded-lg border border-gray-200 p-4">
+              <section className="bg-white rounded-2xl border border-gray-200 p-4">
                 <AdhocRegistrationsPanel event={selected} onChanged={load} />
               </section>
             )}

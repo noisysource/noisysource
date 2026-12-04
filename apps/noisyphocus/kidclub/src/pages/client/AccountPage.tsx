@@ -112,7 +112,7 @@ export default function AccountPage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Contact */}
-        <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
           <h2 className="font-semibold text-gray-900">Contacto</h2>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nome completo *</label>
@@ -150,7 +150,7 @@ export default function AccountPage() {
         </div>
 
         {/* Billing */}
-        <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
           <h2 className="font-semibold text-gray-900">Dados de faturação</h2>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">NIF{form.nifOptOut ? '' : ' *'}</label>
@@ -210,7 +210,7 @@ export default function AccountPage() {
         </div>
 
         {/* Payment method */}
-        <div className="bg-white rounded-lg border border-gray-200 p-5">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5">
           <h2 className="font-semibold text-gray-900 mb-3">Método de pagamento preferido</h2>
           <div className="grid grid-cols-2 gap-3">
             <label className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors ${form.paymentMethod === 'bank_transfer' ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}>
@@ -243,7 +243,7 @@ export default function AccountPage() {
         <button
           type="submit"
           disabled={saving || !!nifTypedError}
-          className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-60"
+          className="w-full bg-blue-600 text-white py-3 rounded-full font-bold hover:bg-blue-700 disabled:opacity-60"
         >
           {saving ? 'A guardar...' : 'Guardar alterações'}
         </button>

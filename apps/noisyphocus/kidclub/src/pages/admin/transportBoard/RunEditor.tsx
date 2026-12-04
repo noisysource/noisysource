@@ -161,7 +161,7 @@ export default function RunEditor({ run, hasPlan, defaultDay, defaultVehicle, on
           )}
           <span className="ml-auto flex gap-2">
             <button type="button" className={button} onClick={close}>Cancelar</button>
-            <button type="submit" className="rounded-md bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-gray-700">Guardar</button>
+            <button type="submit" className="rounded-full bg-blue-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-900">Guardar</button>
           </span>
         </div>
       </form>

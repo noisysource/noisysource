@@ -28,7 +28,7 @@ export async function reserveVendusClientCreation(label: string): Promise<void> 
     const msg =
       `[Vendus] daily client-creation cap reached (${DAILY_VENDUS_CLIENT_CREATE_CAP}/day, ${day} UTC) - ` +
       `refusing to create a Vendus client for ${label}. Likely a loop: check syncVendusClient logs. ` +
-      `Counter: _apps/arcoiris/rateLimits/vendusClientCreate_${day}.`;
+      `Counter: rateLimits/vendusClientCreate_${day} of the company.`;
     console.error(msg);
     throw new Error(msg);
   }

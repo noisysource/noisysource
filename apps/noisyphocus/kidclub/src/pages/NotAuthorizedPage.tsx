@@ -16,7 +16,7 @@ export default function NotAuthorized() {
       <p className="text-gray-500">Não tem permissão para aceder a esta página.</p>
       <button
         onClick={handleLogout}
-        className="mt-2 px-4 py-2 bg-gray-800 text-white rounded-lg text-sm hover:bg-gray-700 transition"
+        className="mt-2 px-4 py-2 bg-blue-800 text-white rounded-full text-sm hover:bg-blue-900 transition"
       >
         Sair e tentar com outra conta
       </button>

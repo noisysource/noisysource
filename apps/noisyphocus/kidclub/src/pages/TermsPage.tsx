@@ -1,4 +1,7 @@
+import { useBrand } from '../contexts/TenantContext';
+
 export default function TermsPage() {
+  const brand = useBrand();
   return (
     <div className="font-fredoka bg-white min-h-screen">
       <div className="max-w-3xl mx-auto px-6 py-12">
@@ -12,11 +15,11 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-gray-800 mb-2">1. Identificação da empresa</h2>
             <p>
-              <strong>Noisy Phocus, Lda.</strong>, que opera sob a marca <strong>Arco-Íris da Pequenada</strong>,
-              com sede na Avenida da Guarda Inglesa, Lote E, Coimbra, NIF 518942120.
+              <strong>{brand.legalName}</strong>, que opera sob a marca <strong>{brand.name}</strong>,
+              com sede em {[brand.address, brand.city].filter(Boolean).join(', ')}, NIF {brand.nif}.
               Contacto:{' '}
-              <a href="mailto:geral.arcoirisdapequenada@gmail.com" className="text-blue-600 underline">
-                geral.arcoirisdapequenada@gmail.com
+              <a href={`mailto:${brand.email}`} className="text-blue-600 underline">
+                {brand.email}
               </a>.
             </p>
           </section>
@@ -25,7 +28,7 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-gray-800 mb-2">2. Objeto e âmbito</h2>
             <p>
               Os presentes Termos e Condições regulam o acesso e a utilização da plataforma online do
-              Arco-Íris da Pequenada e a contratação dos seguintes serviços:
+              {brand.name} e a contratação dos seguintes serviços:
             </p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
               <li><strong>Sala de Estudo</strong> — apoio escolar em regime de subscrição mensal</li>
@@ -53,7 +56,7 @@ export default function TermsPage() {
 
             <h3 className="font-semibold text-gray-700 mt-4 mb-1">4.1. Ativação</h3>
             <p>
-              A subscrição torna-se ativa após aprovação pela equipa do Arco-Íris da Pequenada e confirmação
+              A subscrição torna-se ativa após aprovação pela equipa de {brand.name} e confirmação
               do primeiro pagamento. O início de prestação do serviço depende da disponibilidade de vagas.
             </p>
 
@@ -103,7 +106,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-gray-800 mb-2">7. Responsabilidade e seguro</h2>
             <p>
-              O Arco-Íris da Pequenada dispõe de seguro de acidentes pessoais para as crianças durante
+              {brand.name} dispõe de seguro de acidentes pessoais para as crianças durante
               as atividades realizadas nas nossas instalações. A empresa não se responsabiliza por
               objetos pessoais perdidos ou danificados nas instalações.
             </p>

@@ -10,6 +10,7 @@ import { useImpersonation } from '../../contexts/ImpersonationContext';
 import { isValidNif, normalizeNif } from '../../lib/nif';
 import { reportClientError } from '../../lib/clientErrors';
 import { adhocEventService, fmtDay, fmtTime, fmtEur, lisbonToday, eventClosedReason, callableMessage } from '../../services/adhocEventService';
+import { useBrand } from '../../contexts/TenantContext';
 
 interface FamilyInfo { id: string; name: string; email: string; phone: string }
 interface GuestChild { name: string; birthDate: string; healthNotes: string }
@@ -24,6 +25,7 @@ const inputCls = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm foc
  * it on the monthly bill; anyone else is a guest and pays now by MB WAY.
  */
 export default function EventSignupPage() {
+  const brand = useBrand();
   const { eventId = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -177,7 +179,7 @@ export default function EventSignupPage() {
               A inscrever como família KidClub{family?.name ? ` — ${family.name}` : ''}{hasMemberPrice ? ', com preço de cliente' : ''}.
             </div>
           ) : (
-            <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-600">
+            <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3 text-sm text-gray-600">
               Não precisa de conta para se inscrever.{' '}
               {!user && (
                 <>Já é cliente KidClub? <Link to="/login" state={{ from: location.pathname }} className="text-indigo-600 font-medium hover:underline">Entre</Link>
@@ -309,7 +311,7 @@ export default function EventSignupPage() {
           <section className="space-y-2 text-sm text-gray-700">
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" checked={photoConsent} onChange={e => setPhotoConsent(e.target.checked)} className="mt-1 accent-pink-600" />
-              <span>Autorizo fotografias da(s) criança(s) durante o evento, para partilha com as famílias e nas redes do Arco-Íris.</span>
+              <span>Autorizo fotografias da(s) criança(s) durante o evento, para partilha com as famílias e nas redes de {brand.shortName}.</span>
             </label>
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} className="mt-1 accent-pink-600" />
@@ -326,7 +328,7 @@ export default function EventSignupPage() {
             <p className="text-xs text-gray-400 text-right">IVA incluído · {childCount} criança(s) × {days.length} dia(s)</p>
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button type="submit" disabled={submitting || familyLoading}
-              className="mt-4 w-full bg-pink-600 text-white font-semibold py-3 rounded-xl hover:bg-pink-700 disabled:opacity-60 transition">
+              className="mt-4 w-full bg-pink-600 text-white font-bold py-3 rounded-full hover:bg-pink-700 disabled:opacity-60 transition">
               {submitting ? 'A enviar...' : member && payment === 'monthly' ? 'Inscrever e juntar à mensalidade' : total > 0 ? 'Continuar para pagamento' : 'Inscrever'}
             </button>
             {(!member || payment === 'now') && total > 0 && (

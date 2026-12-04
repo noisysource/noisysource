@@ -170,7 +170,7 @@ export default function RegistrationPage() {
                   </label>
                   {payError && <p className="text-sm text-red-600">{payError}</p>}
                   <button onClick={pay} disabled={paying}
-                    className="w-full bg-pink-600 text-white font-semibold py-3 rounded-xl hover:bg-pink-700 disabled:opacity-60 transition">
+                    className="w-full bg-pink-600 text-white font-bold py-3 rounded-full hover:bg-pink-700 disabled:opacity-60 transition">
                     {paying ? 'A enviar pedido...' : `Pagar ${fmtEur(view.total)} com MB WAY`}
                   </button>
                 </div>

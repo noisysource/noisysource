@@ -6,6 +6,8 @@ import { nifFieldError, normalizeNif, NIF_OPT_OUT_LABEL } from '../../lib/nif';
 import { profilePaymentChoice } from '../../lib/paymentMethod';
 import { deleteField } from 'firebase/firestore';
 import { reportClientError } from '../../lib/clientErrors';
+import { useBrand } from '../../contexts/TenantContext';
+import { UseProfileFromCompany } from '../../components/client/ImportFromCompany';
 
 interface SetupForm {
   name: string;
@@ -19,6 +21,7 @@ interface SetupForm {
 }
 
 export default function FamilyProfileSetupPage({ family, onComplete }: { family: Family; onComplete: () => void }) {
+  const brand = useBrand();
   const user = useUser();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -86,11 +89,20 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-md w-full max-w-lg p-8">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">Bem-vindo ao Arco-Íris</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Bem-vindo ao {brand.shortName}</h1>
           <p className="text-gray-500 mt-2 text-sm">
             Complete o seu perfil antes de continuar. Estes dados serão usados nas faturas.
           </p>
         </div>
+
+        <UseProfileFromCompany
+          uid={user?.uid}
+          onUse={(p) => setForm(prev => ({
+            ...prev,
+            name: p.name || prev.name, phone: p.phone, nif: p.nif, nifOptOut: p.nifOptOut,
+            street: p.street, city: p.city, postalCode: p.postalCode,
+          }))}
+        />
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">
@@ -101,7 +113,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Contact */}
           <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Contacto</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Contacto</h2>
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nome completo *</label>
@@ -131,7 +143,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
 
           {/* Billing */}
           <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Faturação</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Faturação</h2>
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">NIF{form.nifOptOut ? '' : ' *'}</label>
@@ -193,7 +205,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
 
           {/* Payment method */}
           <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Método de pagamento preferido</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Método de pagamento preferido</h2>
             <div className="grid grid-cols-2 gap-3">
               <label className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors ${form.paymentMethod === 'bank_transfer' ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}>
                 <input
@@ -225,7 +237,7 @@ export default function FamilyProfileSetupPage({ family, onComplete }: { family:
           <button
             type="submit"
             disabled={saving}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-60 transition-colors"
+            className="w-full bg-blue-600 text-white py-3 rounded-full font-bold hover:bg-blue-700 disabled:opacity-60 transition-colors"
           >
             {saving ? 'A guardar...' : 'Concluir configuração'}
           </button>

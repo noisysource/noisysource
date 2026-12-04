@@ -158,7 +158,7 @@ export default function AdhocEventEditor({ event, onSaved, onDeleted }: {
       {error && <p className="text-sm text-red-600">{error}</p>}
       {saved && !error && <p className="text-sm text-green-700">Guardado.</p>}
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={saving} className="bg-indigo-600 text-white text-sm px-4 py-2 rounded hover:bg-indigo-700 disabled:opacity-60">{saving ? 'A guardar...' : event ? 'Guardar alterações' : 'Criar evento'}</button>
+        <button type="submit" disabled={saving} className="bg-indigo-600 text-white text-sm px-4 py-2 rounded-full hover:bg-indigo-700 disabled:opacity-60 font-bold">{saving ? 'A guardar...' : event ? 'Guardar alterações' : 'Criar evento'}</button>
         {event && form.days.every(d => d.taken === 0) && (
           <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Apagar evento</button>
         )}

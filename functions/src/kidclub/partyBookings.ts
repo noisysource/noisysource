@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { onTenantDocumentCreated, onTenantDocumentUpdated, tenantPath } from "./tenant";
+
 import { appCol } from "./db";
 import { ADMIN_EMAIL, APP_URL, emailWrapper } from "./notifications";
 import { familyBillingInfo } from "./familyBilling";
@@ -183,8 +184,8 @@ async function parentEmail(b: FirebaseFirestore.DocumentData): Promise<string> {
 
 // ── Triggers ──────────────────────────────────────────────────────────────────
 
-export const onPartyBookingCreated = onDocumentCreated(
-  { document: "_apps/arcoiris/bookings/{bookingId}", region: "europe-west3" },
+export const onPartyBookingCreated = onTenantDocumentCreated(
+  { document: tenantPath("bookings/{bookingId}"), region: "europe-west3" },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
@@ -209,8 +210,8 @@ export const onPartyBookingCreated = onDocumentCreated(
   },
 );
 
-export const onPartyBookingStatusNotify = onDocumentUpdated(
-  { document: "_apps/arcoiris/bookings/{bookingId}", region: "europe-west3" },
+export const onPartyBookingStatusNotify = onTenantDocumentUpdated(
+  { document: tenantPath("bookings/{bookingId}"), region: "europe-west3" },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();

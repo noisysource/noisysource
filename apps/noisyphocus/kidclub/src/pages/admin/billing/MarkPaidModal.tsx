@@ -117,7 +117,7 @@ export default function MarkPaidModal({ record, onClose, onChanged }: {
           </button>
           {!result && (
             <button onClick={submit} disabled={submitting || !paidAt || paidAt > today}
-              className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
+              className="px-4 py-2 rounded-full bg-green-600 text-white text-sm font-bold hover:bg-green-700 disabled:opacity-50">
               {submitting ? 'A registar...' : `Confirmar €${record.total.toFixed(2)} recebidos`}
             </button>
           )}

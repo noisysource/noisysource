@@ -17,10 +17,11 @@
 // on guest signups and token MB WAY starts, MB WAY attempts per registration,
 // and no email to a guest before they've paid (or for a free event).
 import * as admin from "firebase-admin";
+import { isStaff, onTenantCall, onTenantDocumentUpdated, onTenantSchedule, tenantPath } from "./tenant";
+import { assertFeature } from "./tenantFeatures";
 import { Timestamp, FieldValue } from "firebase-admin/firestore";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { HttpsError } from "firebase-functions/v2/https";
+
 import { appCol } from "./db";
 import { startMbwayPayment } from "./billing";
 import {
@@ -51,8 +52,8 @@ const UNPAID = new Set(["pending", "failed"]);
 
 async function isKidclubAdmin(uid: string | undefined): Promise<boolean> {
   if (!uid) return false;
-  const roles = (await db.collection("users").doc(uid).get()).data()?.roles ?? {};
-  return !!(roles.owner || roles.rainbowAdmin);
+  const staffUser = (await db.collection("users").doc(uid).get()).data();
+  return isStaff(staffUser);
 }
 
 async function requireAdmin(uid: string | undefined): Promise<string> {
@@ -98,7 +99,7 @@ function registrationLink(registrationId: string, token: string): string {
 
 // ── Admin: create / edit an event ─────────────────────────────────────────────
 
-export const saveAdhocEvent = onCall({ region: REGION, invoker: "public" }, async (request) => {
+export const saveAdhocEvent = onTenantCall({ region: REGION, invoker: "public" }, async (request) => {
   const uid = await requireAdmin(request.auth?.uid);
   const d = request.data ?? {};
   const name = typeof d.name === "string" ? d.name.trim().slice(0, 120) : "";
@@ -131,7 +132,7 @@ export const saveAdhocEvent = onCall({ region: REGION, invoker: "public" }, asyn
 });
 
 /** Only an event nobody holds or has a seat on (every day's `taken` is 0). Otherwise unpublish it. */
-export const deleteAdhocEvent = onCall({ region: REGION, invoker: "public" }, async (request) => {
+export const deleteAdhocEvent = onTenantCall({ region: REGION, invoker: "public" }, async (request) => {
   const uid = await requireAdmin(request.auth?.uid);
   const eventId = String(request.data?.eventId ?? "");
   if (!eventId) throw new HttpsError("invalid-argument", "eventId required");
@@ -157,7 +158,8 @@ export const deleteAdhocEvent = onCall({ region: REGION, invoker: "public" }, as
  * else is a guest. `adminEntry` (admins only): a walk-in whose seats are held
  * until it's paid or cancelled, also on a closed or unpublished event.
  */
-export const registerForAdhocEvent = onCall({ region: REGION, invoker: "public" }, async (request) => {
+export const registerForAdhocEvent = onTenantCall({ region: REGION, invoker: "public" }, async (request) => {
+    await assertFeature("events");
   const uid = request.auth?.uid;
   const data = request.data ?? {};
   const isAdmin = await isKidclubAdmin(uid);
@@ -331,7 +333,7 @@ async function registrationByToken(registrationId: unknown, token: unknown) {
 }
 
 /** What the registration page shows. Gives back an expired hold's seats on the way. */
-export const getAdhocRegistration = onCall({ region: REGION, invoker: "public" }, async (request) => {
+export const getAdhocRegistration = onTenantCall({ region: REGION, invoker: "public" }, async (request) => {
   const { registrationId, token } = request.data ?? {};
   const { ref, reg: found } = await registrationByToken(registrationId, token);
   let reg = found;
@@ -372,7 +374,8 @@ export const getAdhocRegistration = onCall({ region: REGION, invoker: "public" }
 });
 
 /** Starts an MB WAY payment for a held registration's bill, by its link token. */
-export const payAdhocRegistration = onCall({ region: REGION, invoker: "public", secrets: EASYPAY_SECRETS }, async (request) => {
+export const payAdhocRegistration = onTenantCall({ region: REGION, invoker: "public", secrets: EASYPAY_SECRETS }, async (request) => {
+    await assertFeature("online_payments");
   const { registrationId, token, phone } = request.data ?? {};
   const { ref, reg } = await registrationByToken(registrationId, token);
   const mbwayPhone = normalizePhone(phone);
@@ -411,7 +414,7 @@ export const payAdhocRegistration = onCall({ region: REGION, invoker: "public", 
 
 // ── Admin: cancel ─────────────────────────────────────────────────────────────
 
-export const cancelAdhocRegistration = onCall({ region: REGION, invoker: "public" }, async (request) => {
+export const cancelAdhocRegistration = onTenantCall({ region: REGION, invoker: "public" }, async (request) => {
   const uid = await requireAdmin(request.auth?.uid);
   const { registrationId } = request.data ?? {};
   const reason = typeof request.data?.reason === "string" ? request.data.reason.trim().slice(0, 300) : "";
@@ -477,7 +480,7 @@ async function expireRegistration(registrationId: string): Promise<boolean> {
   });
 }
 
-export const expireAdhocHolds = onSchedule({ schedule: "every 10 minutes", timeZone: "Europe/Lisbon", region: REGION }, async () => {
+export const expireAdhocHolds = onTenantSchedule({ schedule: "every 10 minutes", timeZone: "Europe/Lisbon", region: REGION }, async () => {
   const snap = await regsCol().where("status", "==", "held").where("holdExpiresAt", "<=", Timestamp.now()).limit(200).get();
   let expired = 0;
   for (const d of snap.docs) {
@@ -498,7 +501,7 @@ export const expireAdhocHolds = onSchedule({ schedule: "every 10 minutes", timeZ
  * expired meanwhile, the seats are taken again; past capacity, it's flagged
  * overCapacity for the admin rather than turned away (the money is in).
  */
-export const onAdhocBillingPaid = onDocumentUpdated({ document: "_apps/arcoiris/billing/{billingId}", region: REGION }, async (event) => {
+export const onAdhocBillingPaid = onTenantDocumentUpdated({ document: tenantPath("billing/{billingId}"), region: REGION }, async (event) => {
   const before = event.data?.before?.data();
   const after = event.data?.after?.data();
   if (after?.type !== "event" || !after.eventRegistrationId) return;

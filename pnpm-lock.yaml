@@ -93,6 +93,12 @@ importers:
 
   apps/noisyphocus/kidclub:
     dependencies:
+      '@fontsource/fredoka':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/nunito':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@react-google-maps/api':
         specifier: ^2.20.7
         version: 2.20.8(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -272,6 +278,12 @@ importers:
       vite:
         specifier: ^8.3.0
         version: 8.3.8(@types/node@22.19.17)(esbuild@0.23.1)(jiti@2.7.0)
+
+  apps/noisysource/platform:
+    dependencies:
+      firebase:
+        specifier: ^10.14.1
+        version: 10.14.1
 
   apps/noisysource/tasks:
     dependencies:
@@ -1387,8 +1399,14 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource/fredoka@5.3.0':
+    resolution: {integrity: sha512-s2IhjQ50wDnKkkaKmjhtL0rxQg6ITsVusiipM3m7zUwVZZbbCKsscNDkngwp28xVzfIt7neWrkgU1qKqyTycQg==}
+
   '@fontsource/jetbrains-mono@5.3.0':
     resolution: {integrity: sha512-fqDfB5I9f1p1TV486aUgB9t8zP84P0O1FtQR5Ol9vjwPy+S+EIGlVYm1cvj2W5shcZMTg2nZFdVMoH5wFu8a1A==}
+
+  '@fontsource/nunito@5.3.0':
+    resolution: {integrity: sha512-vw9TaTQJ/zpEpKrsODuPmOvaVjXgdda6B+xXA4YqjrdeJ62MLgVoDerdRXFQHyBnSCt2yQ2nHKCHPP/Pv7Xq4Q==}
 
   '@fontsource/oxanium@5.3.0':
     resolution: {integrity: sha512-MpTsBMyPvlorqKkMVoaN8zctjty1vwO7WSOkNYhUj+oE6EEzL9I/j2EoEHLEEWIgTIRYwdxGMNLegBcvnc4nbQ==}
@@ -6335,7 +6353,11 @@ snapshots:
   '@floating-ui/utils@0.2.12':
     optional: true
 
+  '@fontsource/fredoka@5.3.0': {}
+
   '@fontsource/jetbrains-mono@5.3.0': {}
+
+  '@fontsource/nunito@5.3.0': {}
 
   '@fontsource/oxanium@5.3.0': {}
 

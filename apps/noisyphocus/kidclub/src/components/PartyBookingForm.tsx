@@ -311,12 +311,12 @@ export default function PartyBookingForm({ initialData, onSave, partyConfig }: P
             </button>
           )}
           {currentStep < steps.length && (
-            <button type="button" onClick={nextStep} className="px-6 py-2 rounded-lg bg-purple-500 text-white hover:bg-purple-600 transition-colors">
+            <button type="button" onClick={nextStep} className="px-6 py-2 rounded-full bg-purple-500 text-white hover:bg-purple-600 transition-colors font-bold">
               Próximo
             </button>
           )}
           {currentStep === steps.length && !onSave && (
-            <button type="submit" className="px-6 py-2 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-colors">
+            <button type="submit" className="px-6 py-2 rounded-full bg-blue-600 text-white hover:bg-blue-600 transition-colors font-bold">
               Enviar Reserva
             </button>
           )}
@@ -337,7 +337,7 @@ export default function PartyBookingForm({ initialData, onSave, partyConfig }: P
             <button type="button" onClick={() => onSave(formData, changeReason)} className="px-4 py-2 rounded-md bg-gray-200 text-gray-700 hover:bg-gray-300">
               Cancelar
             </button>
-            <button type="submit" className="px-4 py-2 rounded-md bg-blue-500 text-white hover:bg-blue-600 disabled:bg-blue-300" disabled={!changeReason.trim()}>
+            <button type="submit" className="px-4 py-2 rounded-full bg-blue-500 text-white hover:bg-blue-600 disabled:bg-blue-300 font-bold" disabled={!changeReason.trim()}>
               Guardar Alterações
             </button>
           </div>

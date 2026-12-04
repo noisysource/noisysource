@@ -193,7 +193,7 @@ export default function PartyBookingPage({ guest = false }: { guest?: boolean })
   const vatPct = Math.round(PARTY_VAT_RATE * 100);
 
   return (
-    <div className="p-6 max-w-xl mx-auto space-y-6">
+    <div className="max-w-xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <button onClick={() => navigate(guest ? '/' : '/client/parties')} className="text-gray-400 hover:text-gray-600">←</button>
         <h1 className="text-2xl font-bold text-gray-800">🎈 {guest ? 'Pedir uma festa' : 'Reservar uma festa'}</h1>
@@ -268,7 +268,7 @@ export default function PartyBookingPage({ guest = false }: { guest?: boolean })
           <button
             onClick={() => setStep(2)}
             disabled={!partyType || !date || !time}
-            className="w-full bg-pink-600 text-white font-semibold py-3 rounded-xl hover:bg-pink-700 transition disabled:opacity-40"
+            className="w-full bg-pink-600 text-white font-bold py-3 rounded-full hover:bg-pink-700 transition disabled:opacity-40"
           >
             Próximo →
           </button>
@@ -350,7 +350,7 @@ export default function PartyBookingPage({ guest = false }: { guest?: boolean })
             <button onClick={() => setStep(1)} className="flex-1 border border-gray-300 text-gray-700 font-medium py-3 rounded-xl hover:bg-gray-50 transition">
               ← Anterior
             </button>
-            <button onClick={() => setStep(3)} className="flex-1 bg-pink-600 text-white font-semibold py-3 rounded-xl hover:bg-pink-700 transition">
+            <button onClick={() => setStep(3)} className="flex-1 bg-pink-600 text-white font-bold py-3 rounded-full hover:bg-pink-700 transition">
               Próximo →
             </button>
           </div>
@@ -523,7 +523,7 @@ export default function PartyBookingPage({ guest = false }: { guest?: boolean })
             <button
               onClick={handleSubmit}
               disabled={submitting || childMissing || contactMissing || nifInvalid}
-              className="flex-1 bg-pink-600 text-white font-semibold py-3 rounded-xl hover:bg-pink-700 transition disabled:opacity-40"
+              className="flex-1 bg-pink-600 text-white font-bold py-3 rounded-full hover:bg-pink-700 transition disabled:opacity-40"
             >
               {submitting ? 'A enviar...' : 'Enviar pedido'}
             </button>

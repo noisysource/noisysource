@@ -26,7 +26,8 @@
 │   │   ├── domotics-bridge/         ← the Raspberry Pi bridge (deployed by hand)
 │   │   ├── tasks/                   ← Kanban for every app + All systems roadmap (agents reach it)
 │   │   ├── social/                  ← Social platform (public, auth-required, not built)
-│   │   └── website/                 ← noisysource.com, the public website (see its STATUS.md)
+│   │   ├── website/                 ← noisysource.com, the public website (see its STATUS.md)
+│   │   └── platform/                ← KidClub platform: parents, companies (tenants), the owner (dev only)
 │   └── noisyphocus/
 │       └── kidclub/                 ← KidClub public website (Noisy Phocus)
 └── infra/
@@ -78,13 +79,14 @@ GitHub: `github.com/noisysource/noisysource`
 ## App Summary
 | App | Company | Visibility | Auth | Status |
 |---|---|---|---|---|
-| KidClub | Noisy Phocus | Public | None | ✅ Live — refactor in progress |
+| KidClub | Noisy Phocus (becoming Noisy Source's platform; Arco-Íris da Pequenada its first client) | Public | None | ✅ Live — becoming multi-company in PR #211 (dev only), see its STATUS.md |
 | Finances | NoisySource | Private (IAP) | GCP IAP | ⚠️ Old UI, replaced by FinHub (Strata); removed once Strata works |
 | FinHub (Strata) | NoisySource | Private | Google sign-in, `admin@noisysource.com`; Atlas reads | 🚧 Dev only (`noisysource-dev-strata`), no AI (Atlas imports), see `apps/noisysource/finhub/STATUS.md` |
 | Domotics | NoisySource | Private | Google sign-in, owner only (`admin@noisysource.com`) | ✅ Live on `noisysource-prod` |
 | Tasks (kanban) | NoisySource | Private | Google sign-in, owner only; agents via callables | 🆕 Built, on `noisysource-*` |
 | Social | NoisySource | Public | Firebase Auth | 🆕 To build |
 | Website (noisysource.com) | NoisySource | Public | None | 🆕 First version: sites `noisysource-{dev,prod}-website`, custom domain waiting on DNS |
+| KidClub platform | NoisySource | Public (parents, companies) | Google sign-in; owner `admin@noisysource.com`; company members by email | 🆕 First version, dev only (`noisysource-dev-platform`), demonstration in the browser; see `apps/noisysource/platform/STATUS.md`. Not the live KidClub app |
 
 ---
 
@@ -96,7 +98,7 @@ All apps share Firebase Cloud Functions located in `/functions`.
 
 ## Firestore Architecture
 **Today:** one `(default)` database per KidClub project (`kidclub-dev`, `rainbow-prod-2454b`), shared by KidClub and FinHub and kept apart by collection:
-- KidClub: `_apps/arcoiris/{collection}/...`
+- KidClub: `_apps/{tenantId}/{collection}/...`, one tenant per company; Arco-Íris da Pequenada is `_apps/arcoiris` (on the multi-company branch, PR #211, since 2026-11-29; in prod there is only `arcoiris`). See `apps/noisyphocus/kidclub/CLAUDE.md`, "Several companies".
 - FinHub: `finances_entities/{entityId}/{collection}/...`, `finhub/{company}/events` (v2) and the other `finances_*` / `vault_*` roots
 
 So today FinHub reads KidClub data directly.

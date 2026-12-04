@@ -81,4 +81,6 @@ jobs:
          {"part": "website", "dir": "apps/noisysource/website",
           "build": "pnpm --filter website build:nsdev", "target": "website", "firebase": false},
          {"part": "finhub", "dir": "apps/noisysource/finhub",
-          "build": "pnpm --filter finhub build:nsdev", "target": "finhub"}]
+          "build": "pnpm --filter finhub build:nsdev", "target": "finhub"},
+         {"part": "platform", "dir": "apps/noisysource/platform",
+          "build": "pnpm --filter platform build:nsdev", "target": "platform"}]

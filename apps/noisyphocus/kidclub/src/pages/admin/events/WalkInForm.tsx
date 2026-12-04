@@ -82,7 +82,7 @@ export default function WalkInForm({ event, onDone, onCancel }: { event: AdhocEv
       </div>
       {error && <p className="text-red-600">{error}</p>}
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={saving} className="bg-indigo-600 text-white px-3 py-1.5 rounded hover:bg-indigo-700 disabled:opacity-60">{saving ? 'A criar...' : `Criar inscrição · ${fmtEur(total)}`}</button>
+        <button type="submit" disabled={saving} className="bg-indigo-600 text-white px-3 py-1.5 rounded-full hover:bg-indigo-700 disabled:opacity-60 font-bold">{saving ? 'A criar...' : `Criar inscrição · ${fmtEur(total)}`}</button>
         <button type="button" onClick={onCancel} className="text-gray-500 hover:text-gray-700">Cancelar</button>
       </div>
     </form>

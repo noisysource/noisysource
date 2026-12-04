@@ -1,6 +1,7 @@
 # Runs the Firestore rules tests (scripts/rules-tests/) in the emulator.
 #
-# The rules decide who reads which family's data. Until this workflow they were only ever tested by hand
+# The rules decide who reads which family's data, and since 2026-11-29 which
+# company's. Until this workflow they were only ever tested by hand
 # (`pnpm test:rules:*`, needs Java), so a rules change could reach dev, and
 # then prod, with nobody having run them. No cloud access: the emulator runs
 # the repo's rules files against a project that doesn't exist (demo-*).
@@ -32,10 +33,12 @@ jobs:
       matrix:
         suite:
           - { name: 'Users: nobody makes themself staff', script: 'test:rules:users' }
+          - { name: 'KidClub companies (tenants)', script: 'test:rules:tenants' }
           - { name: 'KidClub parent portal', script: 'test:rules' }
           - { name: 'KidClub one-off events', script: 'test:rules:adhoc-events' }
           - { name: 'KidClub client errors', script: 'test:rules:client-errors' }
           - { name: 'KidClub client events', script: 'test:rules:client-events' }
+          - { name: 'KidClub platform', script: 'test:rules:platform' }
           - { name: 'Domotics', script: 'test:rules:domotics' }
           - { name: 'Tasks', script: 'test:rules:tasks' }
           - { name: 'FinHub', script: 'test:rules:finhub' }

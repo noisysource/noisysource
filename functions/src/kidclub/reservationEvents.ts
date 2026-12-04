@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { isStaff, onTenantCall, onTenantDocumentWritten, tenantPath } from "./tenant";
+
+import { HttpsError } from "firebase-functions/v2/https";
 import { appCol } from "./db";
 import { autoCreateBillingSchedule } from "./billing";
 import { Closure, REASON_CLOSED, closureFor, isClosureAbsence, readClosures } from "./closureLogic";
@@ -933,8 +934,8 @@ const CANCELLED_SUB_STATUSES = new Set(["cancelled", "canceled"]);
 // month whose bill is repriced with the new pattern follow it as well
 // (planRegeneration part 2). Months whose bill is closed stay immutable.
 
-export const onStudyroomReservationEventsSync = onDocumentWritten(
-  { document: "_apps/arcoiris/studyroom/{entryId}", region: REGION },
+export const onStudyroomReservationEventsSync = onTenantDocumentWritten(
+  { document: tenantPath("studyroom/{entryId}"), region: REGION },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -964,8 +965,8 @@ export const onStudyroomReservationEventsSync = onDocumentWritten(
   }
 );
 
-export const onTransportReservationEventsSync = onDocumentWritten(
-  { document: "_apps/arcoiris/transportationSubscriptions/{subId}", region: REGION },
+export const onTransportReservationEventsSync = onTenantDocumentWritten(
+  { document: tenantPath("transportationSubscriptions/{subId}"), region: REGION },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -999,7 +1000,7 @@ export const onTransportReservationEventsSync = onDocumentWritten(
 // No approval workflow, no notice-period distinction: every cancellation
 // counts the same, effective immediately, per the agreed policy.
 
-export const setReservationEventStatus = onCall(
+export const setReservationEventStatus = onTenantCall(
   { region: REGION, invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;
@@ -1047,9 +1048,9 @@ export const setReservationEventStatus = onCall(
     }
 
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    const isStaff = !!(roles.owner || roles.rainbowAdmin);
-    if (!isStaff) {
+    const staffUser = userDoc.data();
+    const staff = isStaff(staffUser);
+    if (!staff) {
       // The login link lives at `primaryContact.userId` — verified against prod,
       // where all 36 family documents carry it and ZERO carry a top-level
       // `userId`. Reading only the top-level field meant every parent got
@@ -1067,7 +1068,7 @@ export const setReservationEventStatus = onCall(
     await ref.update({
       status,
       changedBy: uid,
-      changedByRole: isStaff ? "staff" : "parent",
+      changedByRole: staff ? "staff" : "parent",
       changedAt: admin.firestore.FieldValue.serverTimestamp(),
       ...(reason ? { reason } : { reason: admin.firestore.FieldValue.delete() }),
     });
@@ -1081,14 +1082,14 @@ export const setReservationEventStatus = onCall(
 // shipped, and as a manual repair tool, same role as billing's own
 // backfillBillingSchedules.
 
-export const backfillReservationEvents = onCall(
+export const backfillReservationEvents = onTenantCall(
   { region: REGION, invoker: "public", timeoutSeconds: 300 },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    if (!roles.owner && !roles.rainbowAdmin) throw new HttpsError("permission-denied", "Unauthorized");
+    const staffUser = userDoc.data();
+    if (!isStaff(staffUser)) throw new HttpsError("permission-denied", "Unauthorized");
 
     const configs = await loadConfigs();
     const [studySnap, transportSnap] = await Promise.all([

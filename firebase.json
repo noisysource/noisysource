@@ -14,6 +14,11 @@
       "target": "kidclub",
       "public": "apps/noisyphocus/kidclub/dist",
       "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "headers": [
+        { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+        { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+        { "source": "**/!(*.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      ],
       "rewrites": [
         { "source": "/callable/backfillBillingSchedules",  "run": { "serviceId": "backfillbillingschedules",    "region": "europe-west3" } },
         { "source": "/callable/sendBillingNotice",         "run": { "serviceId": "sendbillingnotice",           "region": "europe-west3" } },

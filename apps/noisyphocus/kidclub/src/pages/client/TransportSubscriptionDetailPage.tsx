@@ -266,7 +266,7 @@ export default function TransportSubscriptionDetailPage() {
 
   if (!subscription) {
     return (
-      <div className="bg-white p-8 rounded-lg border text-center">
+      <div className="bg-white p-8 rounded-2xl border text-center">
         <p className="text-gray-500 mb-4">Subscrição não encontrada.</p>
         <Link to="/client/subscriptions" className="text-blue-600 hover:underline">← Voltar</Link>
       </div>
@@ -283,7 +283,7 @@ export default function TransportSubscriptionDetailPage() {
       </div>
 
       {/* Summary card */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div className="bg-white rounded-2xl border border-gray-200 p-6">
         <div className="flex items-start justify-between">
           <div>
             <p className="font-semibold text-lg">{person?.childName}</p>
@@ -348,20 +348,20 @@ export default function TransportSubscriptionDetailPage() {
             <button
               onClick={confirmReview}
               disabled={reviewing}
-              className="flex-1 bg-purple-600 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-purple-700 disabled:opacity-60"
+              className="flex-1 bg-purple-600 text-white py-2.5 rounded-full text-sm font-bold hover:bg-purple-700 disabled:opacity-60"
             >
               {reviewing ? 'A confirmar…' : 'Confirmar alteração'}
             </button>
             <Link
               to={`/client/enroll/transport?childId=${subscription.childId}&editId=${id}`}
-              className="flex-1 text-center bg-white text-purple-700 border border-purple-200 py-2.5 rounded-lg text-sm font-medium hover:bg-purple-50"
+              className="flex-1 text-center bg-white text-purple-700 border border-purple-200 py-2.5 rounded-2xl text-sm font-medium hover:bg-purple-50"
             >
               Editar
             </Link>
             <button
               onClick={() => setShowReviewReject(true)}
               disabled={reviewing}
-              className="flex-1 bg-white text-gray-600 border border-gray-200 py-2.5 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-60"
+              className="flex-1 bg-white text-gray-600 border border-gray-200 py-2.5 rounded-2xl text-sm hover:bg-gray-50 disabled:opacity-60"
             >
               Recusar
             </button>
@@ -371,7 +371,7 @@ export default function TransportSubscriptionDetailPage() {
 
       {/* Upcoming trips grouped by day */}
       {isActive && (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold">Próximas viagens</h2>
             <p className="text-sm text-gray-500 mt-0.5">
@@ -452,7 +452,7 @@ export default function TransportSubscriptionDetailPage() {
 
       {/* Cancel subscription */}
       {(isActive || isPending) && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6">
           <h2 className="font-semibold text-gray-800 mb-1">Cancelar subscrição</h2>
           <p className="text-sm text-gray-500 mb-4">
             O cancelamento é permanente. Para retomar o serviço terá de fazer uma nova inscrição.

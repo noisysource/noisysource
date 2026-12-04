@@ -1,3 +1,4 @@
+import { TENANT_ID } from './tenant';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from './firebase';
 import { callable } from './callable';
@@ -46,7 +47,7 @@ function safeName(name: string): string {
 export async function uploadPaymentProof(billingId: string, file: File): Promise<void> {
   const err = proofFileError(file);
   if (err) throw new Error(err);
-  const path = `_apps/arcoiris/billing/${billingId}/proofs/${Date.now()}-${safeName(file.name)}`;
+  const path = `_apps/${TENANT_ID}/billing/${billingId}/proofs/${Date.now()}-${safeName(file.name)}`;
   try {
     await uploadBytes(ref(storage, path), file, { contentType: contentTypeOf(file)! });
   } catch (e: any) {

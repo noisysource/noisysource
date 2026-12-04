@@ -10,6 +10,8 @@ import { familyService } from '../../services/familyService';
 import PlacesInput from '../../components/PlacesInput';
 import { format, eachDayOfInterval, startOfToday, addWeeks } from 'date-fns';
 import { pt } from 'date-fns/locale';
+import { useFeature } from '../../contexts/TenantContext';
+import { CopyChildrenFromCompany } from '../../components/client/ImportFromCompany';
 
 interface ChildWithSubs {
   child: Child;
@@ -226,11 +228,11 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50">
         <div>
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
+          <p className="text-sm text-gray-500 font-medium">
             {selected.type === 'transport' ? '🚌 Transporte' : '📚 Sala de Estudo'}
           </p>
           <p className="font-semibold text-gray-900 mt-0.5">{selected.childName}</p>
@@ -262,7 +264,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
           if (editingTransport) {
             return (
               <div className="space-y-3">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Editar horário</p>
+                <p className="text-sm font-semibold text-gray-500">Editar horário</p>
                 {draftSchedule.map((entry, i) => (
                   <div key={i} className="border border-gray-200 rounded-lg p-3 space-y-2 bg-gray-50">
                     <div className="flex items-center justify-between">
@@ -306,7 +308,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
                 </p>
                 <div className="flex gap-2">
                   <button onClick={saveTransportSchedule} disabled={savingTransport}
-                    className="flex-1 bg-blue-600 text-white text-sm py-2 rounded-lg hover:bg-blue-700 disabled:opacity-60 font-medium">
+                    className="flex-1 bg-blue-600 text-white text-sm py-2 rounded-full hover:bg-blue-700 disabled:opacity-60 font-bold">
                     {savingTransport ? '...' : 'Guardar'}
                   </button>
                   <button onClick={() => setEditingTransport(false)}
@@ -322,7 +324,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
           return (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Horário</p>
+                <p className="text-sm font-semibold text-gray-500">Horário</p>
                 {!isCancelled_ && (
                   <button onClick={() => { setDraftSchedule([...schedule]); setEditingTransport(true); }}
                     className="text-xs text-blue-600 hover:underline">Editar</button>
@@ -358,7 +360,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
             return days.length > 0 ? (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Dias</p>
+                  <p className="text-sm font-semibold text-gray-500">Dias</p>
                   {!isCancelled_ && (
                     <button onClick={() => { setDraftDays([...days]); setEditingSchedule(true); }}
                       className="text-xs text-blue-600 hover:underline">Editar</button>
@@ -376,7 +378,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
           }
           return (
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Editar horário</p>
+              <p className="text-sm font-semibold text-gray-500 mb-1">Editar horário</p>
               {(draftDays ?? []).map((d, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <span className="text-sm font-medium w-20 shrink-0">{PT_DAY[d.day] ?? d.day}</span>
@@ -394,7 +396,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
               ))}
               <div className="flex gap-2 pt-1">
                 <button onClick={saveSchedule} disabled={savingSchedule}
-                  className="bg-blue-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-60">
+                  className="bg-blue-600 text-white text-sm px-4 py-1.5 rounded-full hover:bg-blue-700 disabled:opacity-60 font-bold">
                   {savingSchedule ? '...' : 'Guardar'}
                 </button>
                 <button onClick={() => setEditingSchedule(false)}
@@ -409,7 +411,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
         {/* Upcoming study sessions */}
         {selected.type === 'study' && isActive && !editingSchedule && (
           <div>
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Próximas sessões</p>
+            <p className="text-sm font-semibold text-gray-500 mb-2">Próximas sessões</p>
             {sessionError && (
               <p className="mb-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5">{sessionError}</p>
             )}
@@ -475,7 +477,7 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
                   {busy ? '…' : 'Sim, cancelar'}
                 </button>
                 <button onClick={() => setConfirmCancel(false)}
-                  className="flex-1 bg-white border border-gray-200 text-gray-600 text-sm py-2 rounded-lg hover:bg-gray-50">
+                  className="flex-1 bg-white border border-gray-200 text-gray-600 text-sm py-2 rounded-2xl hover:bg-gray-50">
                   Manter
                 </button>
               </div>
@@ -494,6 +496,8 @@ function SubDetailPanel({ selected, onClose, onUpdated, userId }: {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ChildManagementPage() {
+  const hasTransport = useFeature('transport');
+  const hasStudyRoom = useFeature('study_room');
   const user = useUser();
   const [family, setFamily] = useState<Family | null>(null);
   const [childData, setChildData] = useState<ChildWithSubs[]>([]);
@@ -593,9 +597,16 @@ export default function ChildManagementPage() {
         </div>
       )}
 
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">As minhas crianças</h1>
-        <button onClick={() => setShowAddForm(!showAddForm)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+      <CopyChildrenFromCompany
+        uid={user?.uid}
+        familyId={family?.id}
+        existing={childData.map((c) => c.child)}
+        onCopied={load}
+      />
+
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <h1 className="text-2xl">Os seus miúdos</h1>
+        <button onClick={() => setShowAddForm(!showAddForm)} className={showAddForm ? 'kc-btn-quiet' : 'kc-btn'}>
           {showAddForm ? 'Cancelar' : '+ Adicionar criança'}
         </button>
       </div>
@@ -603,9 +614,9 @@ export default function ChildManagementPage() {
       {showAddForm && <AddChildForm onSave={handleAddChild} onCancel={() => setShowAddForm(false)} />}
 
       {childData.length === 0 && !showAddForm ? (
-        <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
-          <p className="text-gray-500 mb-4">Ainda não adicionou nenhuma criança.</p>
-          <button onClick={() => setShowAddForm(true)} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
+        <div className="kc-card p-8 text-center">
+          <p className="text-kc-text mb-4">Ainda não há crianças por aqui. Vamos começar?</p>
+          <button onClick={() => setShowAddForm(true)} className="bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 font-bold">
             Adicionar primeira criança
           </button>
         </div>
@@ -614,13 +625,13 @@ export default function ChildManagementPage() {
           {/* Left: children list */}
           <div className={`space-y-4 min-w-0 transition-all ${selected ? 'flex-1' : 'w-full'}`}>
             {/* Campos de Férias placeholder */}
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-              <div className="bg-gray-50 border-b border-gray-200 px-6 py-4 flex items-start justify-between">
+            <div className="kc-card overflow-hidden">
+              <div className="border-b border-kc-divider px-5 py-4 flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900">Campos de Férias</h3>
+                  <h3 className="text-lg text-kc-ink">Campos de férias</h3>
                   <p className="text-sm text-gray-500">Inscrições em campos de férias e atividades</p>
                 </div>
-                <Link to="/client/camps" className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium">
+                <Link to="/client/camps" className="kc-btn-quiet shrink-0 whitespace-nowrap">
                   + Inscrever
                 </Link>
               </div>
@@ -654,24 +665,31 @@ export default function ChildManagementPage() {
               ];
 
               return (
-                <div key={child.id} className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                  <div className="bg-gray-50 border-b border-gray-200 px-6 py-4 flex items-start justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{child.firstName} {child.lastName}</h3>
-                      <p className="text-sm text-gray-500">
-                        {child.schoolName ?? ''}
-                        {child.schoolYear ? ` · ${child.schoolYear}` : ''}
-                      </p>
+                <div key={child.id} className="kc-card overflow-hidden">
+                  <div className="border-b border-kc-divider px-5 py-4 space-y-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="kc-tile bg-kc-sand font-display text-lg font-semibold text-[#6B4A05]" aria-hidden>{child.firstName.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0">
+                        <h3 className="text-lg text-kc-ink">{child.firstName} {child.lastName}</h3>
+                        <p className="text-sm text-gray-500">
+                          {child.schoolName ?? ''}
+                          {child.schoolYear ? ` · ${child.schoolYear}` : ''}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap justify-end gap-2 ml-3">
-                      <Link to={`/client/enroll/transport?childId=${child.id}`}
-                        className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
-                        + Transporte
-                      </Link>
-                      <Link to={`/client/enroll/study?childId=${child.id}`}
-                        className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium whitespace-nowrap">
-                        + Sala de Estudo
-                      </Link>
+                    <div className="flex flex-wrap gap-2">
+                      {hasTransport && (
+                        <Link to={`/client/enroll/transport?childId=${child.id}`}
+                          className="kc-btn-quiet min-h-[40px] px-4 py-1.5 whitespace-nowrap">
+                          + Transporte
+                        </Link>
+                      )}
+                      {hasStudyRoom && (
+                        <Link to={`/client/enroll/study?childId=${child.id}`}
+                          className="kc-btn-quiet min-h-[40px] px-4 py-1.5 whitespace-nowrap">
+                          + Sala de estudo
+                        </Link>
+                      )}
                     </div>
                   </div>
 
@@ -706,12 +724,12 @@ export default function ChildManagementPage() {
                     )}
                   </div>
 
-                  <div className="bg-gray-50 border-t border-gray-200 px-6 py-3 flex items-center justify-between">
-                    <button onClick={() => handleRemoveChild(child)} className="text-xs text-red-400 hover:text-red-600">
+                  <div className="border-t border-kc-divider px-5 py-3 flex items-center justify-between">
+                    <button onClick={() => handleRemoveChild(child)} className="text-sm text-red-600 hover:underline">
                       Remover criança
                     </button>
                     {monthly > 0 && (
-                      <span className="text-sm font-bold text-gray-900">€{monthly.toFixed(2)}/mês</span>
+                      <span className="font-display text-lg font-semibold text-kc-ink">€{monthly.toFixed(2)}/mês</span>
                     )}
                   </div>
                 </div>
@@ -764,7 +782,7 @@ function AddChildForm({ onSave, onCancel }: {
   };
 
   return (
-    <div className="bg-white p-6 rounded-lg border-2 border-blue-200">
+    <div className="bg-white p-6 rounded-2xl border-2 border-blue-200">
       <h2 className="text-xl font-bold mb-4">Adicionar criança</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -799,7 +817,7 @@ function AddChildForm({ onSave, onCancel }: {
           </div>
         </div>
         <div className="flex gap-3">
-          <button type="submit" className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">Guardar</button>
+          <button type="submit" className="bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 font-bold">Guardar</button>
           <button type="button" onClick={onCancel} className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-300">Cancelar</button>
         </div>
       </form>

@@ -4,6 +4,7 @@ import PartyBookingPage from '../client/parties/PartyBookingPage';
 import { callable } from '../../lib/callable';
 import { reportClientError } from '../../lib/clientErrors';
 import { PARTY_VAT_RATE } from '@shared/models';
+import { useBrand } from '../../contexts/TenantContext';
 
 // Parties without an account. /festas is the public request form; every party
 // email links to /festas/reserva/<bookingId>?t=<token>, where the parent
@@ -21,12 +22,13 @@ function fmtDate(dateStr: string) {
 }
 
 function PublicShell({ children }: { children: React.ReactNode }) {
+  const brand = useBrand();
   return (
     <div className="font-fredoka min-h-screen bg-white text-gray-800">
       <div className="flex justify-between items-center p-2 px-4 border-b border-gray-100">
         <Link to="/" className="flex items-center gap-2">
-          <img src="/logo.png" alt="" className="h-8 object-contain" />
-          <span className="text-sm font-semibold text-pink-600">Arco-Íris da Pequenada</span>
+          {brand.logoUrl && <img src={brand.logoUrl} alt="" className="h-8 object-contain" />}
+          <span className="text-sm font-semibold text-pink-600">{brand.name}</span>
         </Link>
         <Link to="/login" className="text-sm font-medium text-blue-600 hover:text-blue-800 border border-blue-200 px-3 py-1 rounded-lg hover:bg-blue-50 transition">
           Área de Clientes
@@ -63,6 +65,7 @@ const POLL_MS = 5000;
 const POLL_MAX = 60; // 5 minutes, then the parent refreshes by hand
 
 export function PublicPartyBookingPage() {
+  const brand = useBrand();
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const token = params.get('t') ?? '';
@@ -198,7 +201,7 @@ export function PublicPartyBookingPage() {
         </div>
 
         {b.status === 'confirmed' && (
-          <div className="bg-white border border-green-200 rounded-xl p-5 space-y-3">
+          <div className="bg-white border border-green-200 rounded-2xl p-5 space-y-3">
             <p className="font-semibold text-gray-800">Sinal de 50%: {fmtEur(b.depositAmount)} <span className="text-xs font-normal text-gray-500">(IVA incluído)</span></p>
 
             {b.depositStatus === 'paid' ? (
@@ -218,7 +221,7 @@ export function PublicPartyBookingPage() {
                 <input type="tel" placeholder="9XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:outline-none" />
                 <button onClick={pay} disabled={paying || phone.replace(/\D/g, '').length < 9}
-                  className="w-full bg-green-600 text-white font-semibold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-50">
+                  className="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700 transition disabled:opacity-50">
                   {paying ? 'A enviar pedido MB WAY...' : `Pagar sinal — ${fmtEur(b.depositAmount)}`}
                 </button>
               </div>
@@ -229,7 +232,7 @@ export function PublicPartyBookingPage() {
 
         <p className="text-xs text-gray-400">
           Guarde o email com este link: é por ele que acompanha a reserva. Dúvidas? Escreva para{' '}
-          <a href="mailto:geral.arcoirisdapequenada@gmail.com" className="underline">geral.arcoirisdapequenada@gmail.com</a>.
+          <a href={`mailto:${brand.email}`} className="underline">{brand.email}</a>.
         </p>
       </div>
     </PublicShell>

@@ -1,5 +1,7 @@
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onTenantCall } from "./tenant";
+import { assertFeature } from "./tenantFeatures";
+import { HttpsError } from "firebase-functions/v2/https";
 import { appCol } from "./db";
 import { ensurePartyDeposit } from "./partyDeposit";
 import { startMbwayPayment } from "./billing";
@@ -82,9 +84,10 @@ async function familyForRequest(req: { parentName: string; email: string; phone:
 
 // ── Public request ───────────────────────────────────────────────────────────
 
-export const requestPartyBooking = onCall(
+export const requestPartyBooking = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
+    await assertFeature("parties");
     const data = request.data ?? {};
     // Honeypot: a field people never see. A bot that fills it gets a normal
     // looking answer and nothing is saved or emailed.
@@ -157,7 +160,7 @@ export const requestPartyBooking = onCall(
 
 // ── Booking page behind the link ─────────────────────────────────────────────
 
-export const getPartyBookingByLink = onCall(
+export const getPartyBookingByLink = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const { bookingId, booking } = await bookingFromLink(request.data);
@@ -166,9 +169,10 @@ export const getPartyBookingByLink = onCall(
   },
 );
 
-export const payPartyDepositByLink = onCall(
+export const payPartyDepositByLink = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["EASYPAY_ACCOUNT_ID", "EASYPAY_API_KEY", "EASYPAY_WEBHOOK_URL"] },
   async (request) => {
+    await assertFeature("online_payments");
     const { bookingId, booking } = await bookingFromLink(request.data);
     const phone = typeof request.data?.phone === "string" ? request.data.phone.trim() : "";
     if (phone.replace(/\D/g, "").length < 9) throw new HttpsError("invalid-argument", "Indique o número de telemóvel associado ao MB WAY.");

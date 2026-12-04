@@ -72,6 +72,7 @@ const LABELS = {
   domotics: 'Domotics hosting',
   website: 'Website hosting (noisysource.com)',
   finhub: 'FinHub hosting (Strata, NoisySource projects)',
+  platform: 'KidClub platform hosting (NoisySource projects, dev only)',
 };
 
 // Code that ends up in a deploy, and which part it belongs to. `dir` is
@@ -117,10 +118,11 @@ export const UNITS = {
       /^apps\/noisysource\/tasks\//,
       /^apps\/noisysource\/website\//,
       /^apps\/noisysource\/finhub\//,
+      /^apps\/noisysource\/platform\//,
     ],
   },
   noisysource: {
-    parts: ['terraform', 'firestore_rules', 'firestore_indexes', 'functions', 'domotics', 'tasks', 'website', 'finhub'],
+    parts: ['terraform', 'firestore_rules', 'firestore_indexes', 'functions', 'domotics', 'tasks', 'website', 'finhub', 'platform'],
     owned: [
       { dir: 'infra/gcp/terraform/noisysource/', part: 'terraform' },
       { dir: 'firebase/noisysource/functions/', part: 'functions' },
@@ -128,6 +130,7 @@ export const UNITS = {
       { dir: 'apps/noisysource/tasks/', part: 'tasks' },
       { dir: 'apps/noisysource/website/', part: 'website' },
       { dir: 'apps/noisysource/finhub/', part: 'finhub' },
+      { dir: 'apps/noisysource/platform/', part: 'platform' },
     ],
     ownedFiles: {
       'firebase/noisysource/firestore.rules': 'firestore_rules',
@@ -137,6 +140,7 @@ export const UNITS = {
       domotics: 'apps/noisysource/domotics/',
       tasks: 'apps/noisysource/tasks/',
       finhub: 'apps/noisysource/finhub/',
+      platform: 'apps/noisysource/platform/',
       functions: 'firebase/noisysource/functions/',
     },
     everything: [/^firebase\/noisysource\/(firebase\.json|\.firebaserc)$/],
@@ -172,6 +176,7 @@ const IMPORTERS = {
   'apps/noisysource/tasks': { noisysource: ['tasks'] },
   'apps/noisysource/website': { noisysource: ['website'] },
   'apps/noisysource/finhub': { noisysource: ['finhub'] },
+  'apps/noisysource/platform': { noisysource: ['platform'] },
   functions: { kidclub: ['functions'] },
   'firebase/noisysource/functions': { noisysource: ['functions'] },
   // shared's own dependencies (zod) get bundled into whoever imports it.

@@ -66,7 +66,7 @@ export default function MaintenancePanel() {
         <p className="text-sm text-gray-500">Ferramentas de reparação. Não fazem parte do funcionamento normal.</p>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-lg p-4 flex items-center gap-4 flex-wrap">
+      <div className="bg-white border border-gray-200 rounded-2xl p-4 flex items-center gap-4 flex-wrap">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-700">🛠️ Recalcular faturação de todas as famílias</p>
           <p className="text-xs text-gray-500">
@@ -82,7 +82,7 @@ export default function MaintenancePanel() {
         {backfillResult && <span className="text-sm text-gray-700 w-full">{backfillResult}</span>}
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-lg p-4 flex items-center gap-4 flex-wrap">
+      <div className="bg-white border border-gray-200 rounded-2xl p-4 flex items-center gap-4 flex-wrap">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-700">📅 Gerar ocorrências das inscrições</p>
           <p className="text-xs text-gray-500">

@@ -3,6 +3,7 @@ import { useUser } from '@shared/hooks';
 import { Family, Child, StudyRoomEntry, TransportationSubscription } from '@shared/models';
 import { Link } from 'react-router-dom';
 import { familyService } from '../../services/familyService';
+import { useBrand } from '../../contexts/TenantContext';
 
 interface ChildWithSubs {
   child: Child;
@@ -14,15 +15,16 @@ const STATUS_LABEL: Record<string, string> = {
   active: 'Ativo', pending: 'Pendente', cancelled: 'Cancelado',
 };
 const STATUS_CLASS: Record<string, string> = {
-  active: 'bg-green-100 text-green-800',
-  pending: 'bg-yellow-100 text-yellow-800',
-  cancelled: 'bg-gray-100 text-gray-600',
+  active: 'kc-badge-ok',
+  pending: 'kc-badge-wait',
+  cancelled: 'kc-badge-off',
 };
 const isActive = (s: string) => s === 'active';
 const isPending = (s: string) => s === 'pending';
 const isCancelled = (s: string) => s === 'cancelled';
 
 export default function FamilyDashboardPage() {
+  const brand = useBrand();
   const user = useUser();
   const [family, setFamily] = useState<Family | null>(null);
   const [childData, setChildData] = useState<ChildWithSubs[]>([]);
@@ -97,34 +99,34 @@ export default function FamilyDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header card */}
-      <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-6 rounded-lg shadow-lg">
-        <h1 className="text-2xl font-bold mb-1">Bem-vindo, {family?.primaryContact.name.split(' ')[0]}</h1>
-        <p className="text-blue-100 text-sm mb-6">Área de Família — Arco-Íris da Pequenada</p>
+      <div className="bg-kc-blue text-white p-6 rounded-3xl">
+        <h1 className="text-2xl mb-1">Olá, {family?.primaryContact.name.split(' ')[0]}!</h1>
+        <p className="text-blue-100 text-sm mb-5">A sua família em {brand.name}</p>
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          <div className="bg-white/10 rounded-lg p-3 sm:p-4">
+          <div className="bg-white/10 rounded-2xl p-3 sm:p-4">
             <p className="text-xs sm:text-sm opacity-90 mb-1">Mensalidade total</p>
-            <p className="text-xl sm:text-3xl font-bold">€{totalMonthly.toFixed(2)}</p>
+            <p className="font-display text-xl sm:text-3xl font-semibold">€{totalMonthly.toFixed(2)}</p>
           </div>
-          <div className="bg-white/10 rounded-lg p-3 sm:p-4">
+          <div className="bg-white/10 rounded-2xl p-3 sm:p-4">
             <p className="text-xs sm:text-sm opacity-90 mb-1">Crianças</p>
-            <p className="text-xl sm:text-3xl font-bold">{childData.length}</p>
+            <p className="font-display text-xl sm:text-3xl font-semibold">{childData.length}</p>
           </div>
-          <div className="bg-white/10 rounded-lg p-3 sm:p-4">
+          <div className="bg-white/10 rounded-2xl p-3 sm:p-4">
             <p className="text-xs sm:text-sm opacity-90 mb-1">Inscrições ativas</p>
-            <p className="text-xl sm:text-3xl font-bold">{activeCount}</p>
+            <p className="font-display text-xl sm:text-3xl font-semibold">{activeCount}</p>
           </div>
         </div>
       </div>
 
       {/* Pending approvals notice */}
       {pendingCount > 0 && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 flex items-center gap-3">
-          <span className="text-yellow-500 text-xl">⏳</span>
+        <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: '#F8EBCF', color: '#6B4A05' }}>
+          <span className="text-xl" aria-hidden>⏳</span>
           <div>
-            <p className="font-medium text-yellow-900">
+            <p className="font-bold">
               {pendingCount} {pendingCount === 1 ? 'inscrição pendente' : 'inscrições pendentes'} de aprovação
             </p>
-            <p className="text-sm text-yellow-700">Irá receber um email quando forem confirmadas.</p>
+            <p className="text-sm">Enviamos-lhe um email assim que forem confirmadas.</p>
           </div>
         </div>
       )}
@@ -132,21 +134,21 @@ export default function FamilyDashboardPage() {
       {/* Children */}
       <div>
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">As minhas crianças</h2>
+          <h2 className="text-xl">Os seus miúdos</h2>
           <Link
             to="/client/children"
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm"
+            className="kc-btn"
           >
             + Adicionar criança
           </Link>
         </div>
 
         {childData.length === 0 ? (
-          <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
-            <p className="text-gray-500 mb-4">Ainda não adicionou nenhuma criança.</p>
+          <div className="kc-card p-8 text-center">
+            <p className="text-kc-text mb-4">Ainda não há crianças por aqui. Vamos começar?</p>
             <Link
               to="/client/children"
-              className="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+              className="kc-btn"
             >
               Adicionar primeira criança
             </Link>
@@ -164,22 +166,22 @@ export default function FamilyDashboardPage() {
               ];
 
               return (
-                <div key={child.id} className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                <div key={child.id} className="kc-card p-5">
                   <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h3 className="text-lg font-semibold">{child.firstName} {child.lastName}</h3>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="kc-tile bg-kc-sand font-display text-lg font-semibold text-[#6B4A05]" aria-hidden>{child.firstName.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0">
+                      <h3 className="text-lg">{child.firstName} {child.lastName}</h3>
                       {child.schoolName && (
                         <p className="text-sm text-gray-500">{child.schoolName} · {child.schoolYear}</p>
                       )}
+                      </div>
                     </div>
-                    <Link to={`/client/children/${child.id}`} className="text-blue-600 text-sm hover:underline">
-                      Ver detalhes →
-                    </Link>
                   </div>
 
                   <div className="space-y-2 mb-4">
                     {allSubs.length === 0 ? (
-                      <p className="text-sm text-gray-400">Sem inscrições</p>
+                      <p className="text-sm text-gray-500">Ainda sem inscrições</p>
                     ) : (
                       allSubs.map((sub, i) => (
                         <div key={i} className="text-sm space-y-1">
@@ -189,7 +191,7 @@ export default function FamilyDashboardPage() {
                               {!isCancelled(sub.status) && (
                                 <span className="text-gray-600">€{(sub.price ?? 0).toFixed(2)}/mês</span>
                               )}
-                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CLASS[sub.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                              <span className={`kc-badge ${STATUS_CLASS[sub.status] ?? 'kc-badge-off'}`}>
                                 {STATUS_LABEL[sub.status] ?? sub.status}
                               </span>
                             </div>
@@ -207,11 +209,11 @@ export default function FamilyDashboardPage() {
                     )}
                   </div>
 
-                  <div className="pt-4 border-t flex justify-between items-center">
-                    <span className="font-bold">€{monthly.toFixed(2)}/mês</span>
+                  <div className="pt-4 border-t border-kc-divider flex justify-between items-center">
+                    <span className="font-display text-lg font-semibold">€{monthly.toFixed(2)}/mês</span>
                     <Link
                       to={`/client/children/${child.id}`}
-                      className="text-blue-600 text-sm hover:underline"
+                      className="text-kc-blue text-sm font-bold hover:underline"
                     >
                       Ver detalhes →
                     </Link>
@@ -225,20 +227,26 @@ export default function FamilyDashboardPage() {
 
       {/* Quick actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Link to="/client/children" className="bg-white p-5 rounded-lg border border-gray-200 hover:shadow-md transition-shadow">
-          <div className="text-2xl mb-2">👧</div>
-          <div className="font-semibold text-sm">As minhas crianças</div>
+        <Link to="/client/children" className="kc-card p-5 flex items-center gap-4 hover:border-kc-blue transition-colors">
+          <div className="kc-tile bg-kc-sand text-2xl" aria-hidden>👧</div>
+          <div>
+          <div className="font-bold text-sm">Os seus miúdos</div>
           <div className="text-xs text-gray-500 mt-1">Crianças e inscrições</div>
+          </div>
         </Link>
-        <Link to="/client/payments" className="bg-white p-5 rounded-lg border border-gray-200 hover:shadow-md transition-shadow">
-          <div className="text-2xl mb-2">💳</div>
-          <div className="font-semibold text-sm">Pagamentos</div>
+        <Link to="/client/payments" className="kc-card p-5 flex items-center gap-4 hover:border-kc-blue transition-colors">
+          <div className="kc-tile bg-kc-mint text-2xl" aria-hidden>💳</div>
+          <div>
+          <div className="font-bold text-sm">Pagamentos</div>
           <div className="text-xs text-gray-500 mt-1">Mensalidades, pagamentos e faturas</div>
+          </div>
         </Link>
-        <Link to="/client/account" className="bg-white p-5 rounded-lg border border-gray-200 hover:shadow-md transition-shadow">
-          <div className="text-2xl mb-2">👤</div>
-          <div className="font-semibold text-sm">A minha conta</div>
+        <Link to="/client/account" className="kc-card p-5 flex items-center gap-4 hover:border-kc-blue transition-colors">
+          <div className="kc-tile bg-kc-lilac text-2xl" aria-hidden>👤</div>
+          <div>
+          <div className="font-bold text-sm">A minha conta</div>
           <div className="text-xs text-gray-500 mt-1">Dados de faturação e NIF</div>
+          </div>
         </Link>
       </div>
     </div>

@@ -102,6 +102,210 @@ worktree after the merge.
 - Three older parent pages (subscription detail ×2, child page) show a closed day as cancelled with a "Restaurar"
   button that is refused with an explanation. Only the family calendar and the admin day editor show "Encerrado".
 
+## 🎨 2026-12-02: the KidClub look (calm blue), first pass — same PR #211, on dev, NOT merged
+
+Renato chose the look from mockups (canvas "KidClub UI: first direction", https://claude.ai/artifact/YEpzpZayyKoqb1EuxhtaQH):
+calm blue, tinted surfaces instead of white, round corners, Fredoka headings and Nunito text, warm wording. Decided:
+**one KidClub look for every company until a company designs its own** (per-company look: not built).
+
+- **How it reaches the whole app:** `tailwind.config.ts` re-points Tailwind's stock colours instead of touching ~2,700
+  classes: `blue`, `pink` and `indigo` are the KidClub blue, `gray` is a blue-grey, `purple` a quiet lavender, `bg-white`
+  is the card tint (`#F7FAFD`), corners are rounder. Red, green, amber, yellow keep their meaning. So **`pink-*` no longer
+  gives pink anywhere**. New code uses the named colours (`kc-blue`, `kc-deep`, `kc-ground`, `kc-card`, `kc-line`…) and
+  the blocks in `src/index.css` (`kc-card`, `kc-btn`, `kc-btn-quiet`, `kc-input`, `kc-tile`, `kc-badge-*`, `kc-switch`, `kc-mark`).
+- **Fonts are served by the app** (`@fontsource/fredoka`, `@fontsource/nunito`, imported in `main.tsx`), not from Google.
+- **Redone by hand:** the header (blue band), the admin sidebar (deep blue, plain group names: Inscrições, Festas,
+  Campos e eventos, Configuração, Dia a dia, Equipa, Definições), the parent menu plus a **bottom tab bar on phones**
+  (Início, Crianças, Pagamentos, Conta; the rest stays in the menu button), the parent home, `/explorar` (pastel service
+  tiles, "Mais em conta" on the cheapest when it's strictly cheaper than the next), `/plataforma`, Funcionalidades (switches).
+- **Everything else** only got the new colours, fonts and corners: layouts and wording are the old ones (enrolment,
+  payments, child page, calendar, every other admin page, the public landing/party/event pages, the emails).
+- **Checked:** by screenshot against invented data on a local build (landing, login, `/explorar` both steps, parent home
+  and menu at phone size, Funcionalidades, `/plataforma`, Famílias e inscrições, Hoje, payments, both enrolment forms,
+  children list and child page). **Not checked on dev signed in.**
+  All app tests pass; the 10 type errors are the ones already on `staging`.
+- **Second pass, same day (Renato: "go ahead"):**
+  - **Admin home, "Hoje"** (`/admin`, `pages/admin/AdminHomePage.tsx`; `/admin` used to redirect to Famílias e inscrições).
+    Greeting, families waiting for an answer (oldest first), what's still owed on this month's bills and how many bills
+    are overdue, children with an active transport / study room subscription, which services are on. It reads what the
+    families page reads (`useAdminData`) and changes nothing: answering is still done in Famílias e inscrições.
+    The numbers are in `pages/admin/home/summary.ts`, with tests. Not built from the mockup: "today's" headcounts
+    (they're active subscriptions, not who rides today) and confirm/refuse buttons on the home.
+  - **Payments** (parent): what's owed first, in a blue band; months as cards; one blue pay button.
+  - **Enrolment** (transport and study room): service tile in the title, and the week grid no longer sits beside the
+    day settings on a phone (it was squeezed until Friday fell off the card; `WeekSchedulePicker` stacks below `md`).
+  - **Children list and child page:** cards with the child's initial; the child page was half in English
+    ("Basic Information", "Monthly Cost", status "active") and is now in Portuguese; its "Quick Actions" lost two links
+    that led nowhere (`/client/family/schedule`, `/client/children/:id/subscriptions`).
+- **Third pass, same day (Renato: "finish the whole implementation without merge so I can test end to end"):**
+  every remaining screen is in the look. Done mechanically across ~60 files (pill buttons, 22px cards without shadows,
+  sentence-case labels instead of small capitals, dark and bright-green buttons to the KidClub blues; green stays for
+  "paid/approve", red for delete), then by hand where it showed:
+  - **The admin works on a phone:** the sidebar is a drawer opened from the header below `md` (`AdminLayout`).
+    The wide tables (billing, transport board, planner) still scroll sideways.
+  - Pages no longer add their own padding on top of the layout's; billing totals stack on a phone.
+  - **English left in the app is gone:** staff pages (Editar colaborador, Novo utilizador, "Entrar como"), the admin
+    calendar's month and weekday, a few alerts. `Sidebar`: "Email Center" is "Emails".
+  - Parent "As minhas inscrições": same cards as the children page.
+- **Not done, on purpose:** step 3 (each company's own invoicing, payment and email accounts) needs real accounts from
+  a company; the emails families receive keep their old design; the platform demo app (`apps/noisysource/platform`) is
+  untouched and still not on dev (Tesla secret in `noisysource-dev`).
+- **Next:** Renato tests end to end on dev (test plan: the 2026-11-30 section below, with `/admin` now opening Hoje).
+  Nothing is merged.
+
+## 🧪 2026-12-01: Renato tested it. Works; the UI doesn't; more test data
+
+His verdict after the morning test plan below: "functionality wise looks good, the UI is really bad". Two things done
+the same evening, and one opened:
+- **`/explorar` is the platform's page, not a company's.** It read as being "inside" the company the tab was on
+  (Vitamina Natureza, his test company). Now: a KidClub header, no test-company bar, no "onde está agora", and it opens
+  even if the tab's company can't be. `/explorar` and `/plataforma` are the platform's own pages
+  (`PLATFORM_PATHS`, `packages/shared/lib/tenant.ts`); the amber bar is `TenantBanner`, drawn inside the router.
+- **Sample companies.** `/plataforma` → "Criar empresas de exemplo": eight invented companies
+  (`src/pages/platform/sampleCompanies.ts`): Girassol Kids (every service), Colmeia dos Miúdos (three, transport in its
+  plan but off), Rota Júnior and Trilho Seguro (transport only; the second with no price published), Pequenos Sábios
+  (study room only), Festa na Lua (parties, events), Aventura Verde (camps, events), Mundo dos Pequenos (study room,
+  transport). Each with its own prices on top of a copy of Arco-Íris's settings. Existing companies are never touched.
+  Test companies can be deleted there (settings and the company; what families created in one stays, out of reach).
+- **The UI:** see 2026-12-02 above. Still to decide: whether parents get a platform home that isn't a company's landing page.
+  Related and undecided: a parent's profile and children kept once at platform level, not copied company to company.
+- Not checked signed in: the sample companies button and the new `/explorar` header (tests cover the data and prices).
+
+## ☀️ 2026-11-30 (night): features per company, and the page to compare companies — same PR #211, on dev, NOT merged
+
+Built overnight on Renato's "build what's missing, we test the full app in the morning". Reading taken: steps 2 and 4 of
+the plan below (feature control; the parent's compare-and-choose flow), inside this app. **Not built: step 3**, each
+company's own Vendus, EasyPay and email accounts. That needs real accounts from a company; until then another company
+is paid by bank transfer, issues no invoices here and sends no emails, and its screens say so instead of failing.
+
+**Morning test plan (dev, `kidclub-dev-arcoiris.web.app`; hard refresh first)**
+1. **Arco-Íris, nothing changed.** `/admin`: every menu entry as before, plus "🧩 Funcionalidades" under Admin. As a
+   parent: children, enrol, Pagamentos with MB WAY as before.
+2. **Give the test company its features.** `/plataforma` → the company you made last night shows "0 de 11" (it was made
+   before features existed) → open "Funcionalidades permitidas" → press **Pro** → Guardar. It gets everything except
+   online payments, invoicing and email (greyed: "precisa de contas próprias").
+3. **Company switches things off.** Open that company → `/admin/funcionalidades` → switch **Festas** off. The Festas
+   menu disappears in admin and for parents, `/festas` says the company doesn't have it, the landing page drops the card.
+   Switch it back on.
+4. **Platform takes something away.** `/plataforma` → untick Transporte for the test company → Guardar. In the company:
+   no "+ Transporte", no Transportes menu; in its Funcionalidades it shows as not included. Tick it back.
+5. **Compare companies.** As a parent in Arco-Íris: menu **🔎 Comparar empresas** (`/explorar`) → Transporte → 1 child,
+   5 days, ida e volta → both companies with a monthly price (same number at first: the test company started with a
+   copy of Arco-Íris's prices). Change the test company's price per trip in its admin (Transportes → config) and look
+   again: the order follows the price.
+6. **Continue in the other company.** Press "Continuar em <test company>" → its profile page offers **"Usar os mesmos
+   dados"** → save → "As minhas crianças" offers to **add the children you have in Arco-Íris** → "+ Transporte" → submit.
+   In the test company's `/admin`, the request is there; in Arco-Íris's, it is not.
+7. **A company without online payments.** In the test company, a bill (Cobranças) shows the parent bank transfer only,
+   no MB WAY; "marcar como pago" in admin records the payment and reports no invoice error.
+
+**What was built**
+- **Features** (`packages/shared/lib/features.ts`, copied to `functions/src/kidclub/features.ts`): 11 of them: the
+  services (transport, study room, parties, camps, events) and back office (online payments, invoicing, email,
+  discounts, financial summary, staff). On each company's public document `tenants/{id}`: `allowed` (the platform's to
+  give, `/plataforma`, with Starter / Growth / Pro shortcuts) and `enabled` (the company's to switch,
+  `/admin/funcionalidades`). ON = in both. **Arco-Íris has every feature unless a `tenants/arcoiris` document says
+  otherwise**, and failing to read that document takes nothing away.
+- **Enforced in three places.** App: routes (`FeatureRoute`), admin and parent menus, enrol buttons, landing cards,
+  Pagamentos. Functions (`assertFeature`): camp sign-up, party request, event registration, MB WAY / Multibanco / card,
+  invoice retry; invoicing and the Vendus client sync are skipped quietly, emails are set aside (`status: "skipped"`).
+  Rules (`tenantFeatureOn`): a family can't create a study room, transport or party request for a service that is off;
+  staff still can. Only the owner changes `allowed`; a company's staff change `enabled` only, within `allowed`.
+- Switching a service off stops new sign-ups and hides it; what families already have (subscriptions, bookings, bills)
+  stays reachable.
+- **`/explorar`** (any signed-in parent): pick a service, say how many children and days, see every active company that
+  has it on with its monthly price from that company's own settings (`src/lib/compare.ts`, the enrolment pages'
+  formulas, before discounts). Parties show "desde … + IVA"; camps and events link to the company. Same order for every
+  company: priced first, cheapest first, then by name.
+- **Reusing your details** (`src/lib/importFromCompany.ts`): arriving from another company (`&de=<id>`), a parent can
+  copy their own profile and children. Each company keeps its own copy; nothing links them afterwards.
+
+**Checked.** Functions: 613 tests (17 on features). App: 62 tests (9 on prices), build, no new type errors. Rules: all ten
+suites in CI; `kidclub-tenants` now has 78 checks (26 on features). In a browser with the network cut: Arco-Íris's
+public pages open with everything on. Dev deploy: see the PR's checks.
+**Not checked: anything signed in.** `/explorar`, the two admin pages and the copy of profile and children were never run
+against Firestore. Expect small things in the morning; the test plan above is the first real run.
+
+**Known gaps**
+- A company made before tonight has no features until step 2 above.
+- `/explorar` prices ignore discounts and the every-other-week pattern; camps and events have no price there.
+- The cross-links between the two enrol pages ("também quer transporte?") aren't hidden when the other service is off;
+  they land on the "not available" page.
+- Closures and the calendar aren't features (always on). Email texts and the landing description are still Arco-Íris's.
+- Turning `online_payments` off for Arco-Íris hides MB WAY for its families at once: don't, unless you mean it.
+
+## 🏢 2026-11-29: KidClub serves several companies (step 1 of 4) — PR #211, branch `agent/kidclub-platform`, on dev, NOT merged
+
+**The decision (Renato, 2026-11-29):** KidClub becomes the platform, owned by Noisy Source; the business that was called
+KidClub is its first client, as Arco-Íris da Pequenada. Other kids' companies become clients of the same app. So this
+app, not a new one, becomes multi-company. `apps/noisysource/platform` (same PR) is the demonstration for pitching, and
+the source of the "compare the companies" flow to bring here later.
+
+**What step 1 did.** A company ("tenant") has an id; its data is `_apps/{tenantId}/...`. Arco-Íris stays `_apps/arcoiris`
+and nothing moved. Nothing should look or behave differently for Arco-Íris.
+- **App:** the company comes from the address, `?empresa=<id>`, remembered per tab (`src/lib/tenant.ts`); absent =
+  Arco-Íris. `lib/db.ts`, `lib/callable.ts` (adds `tenantId` to every call) and the payment-proof upload follow it. Name,
+  email, address, NIF and legal entity come from `useBrand()` (`src/contexts/TenantContext.tsx`): Arco-Íris's are built
+  in (`ARCOIRIS_BRAND`, `packages/shared/lib/tenant.ts`), another company's are its `tenants/{id}` document. Done on:
+  header, landing, terms, privacy, public event and party pages, admin sidebar, family dashboard, profile setup,
+  subscriptions, event sign-up. `/admin` is for the current company's staff (`TenantAdminRoute`).
+- **Owner's page `/plataforma`** (roles.owner; link at the top of the admin sidebar): create a test company (copies
+  Arco-Íris's `config/*` as a start), open it, make someone its admin by email, switch it off.
+- **Functions:** `functions/src/kidclub/tenant.ts`. The company travels with the work (AsyncLocalStorage): callables read
+  `tenantId` from the data, triggers from the path (`_apps/{tenantId}/...`), scheduled jobs run once per company
+  (Arco-Íris first; another company's failure is logged, never stops the rest). `appCol()` follows it, so the business
+  code is unchanged. Staff: `isStaff` (owner; Arco-Íris `roles.rainbowAdmin`; others `users/{uid}.tenants[id] == 'admin'`).
+- **No other company can reach Vendus, EasyPay or Gmail** (`functions/src/externalGuard.ts`): those accounts are
+  Arco-Íris's. A test company's bills are created; paying, invoicing and emails fail with a clear error. That is step 3.
+- **Rules:** `firestore.rules` has one block for every company; every rule starts with `isTenant(tenantId)` (Arco-Íris, or
+  a `tenants/{id}` document), and `isRainbowAdmin()` became `isTenantAdmin(tenantId)`. `storage.rules` likewise.
+- **A hole closed on the way (it is in prod today, see "Risky" below):** a person's own `users/{uid}` record could be
+  created with any content, roles included.
+
+**Checked.** Functions: 484 tests pass (23 new in `tenant.test.ts`, the rest untouched). App: tests, build, no new type
+errors (the 10 on `staging` are still there). In a browser, with the network cut: Arco-Íris's landing, terms and privacy
+read as before; `?empresa=<other>` never shows Arco-Íris's name or contacts. **Rules: every rules test passes in CI**
+(new workflow `.github/workflows/rules-tests.yml`, runs on any PR that touches rules): the four KidClub suites as they
+were, plus `kidclub-tenants` (52 checks: one company's staff are nobody in another, nothing under an id that isn't a
+company, nobody makes themself staff).
+
+**Not checked (needs Renato, signed in, on dev):** anything against real Firestore. Suggested: (1) Arco-Íris on dev works
+as before: sign in as a parent, open a subscription, open /admin; (2) `/plataforma` → create "Girassol Kids" → Abrir →
+the amber "Empresa de teste" bar shows, sign up as a parent, enrol a child; (3) back in Arco-Íris's /admin, that family
+is not there; (4) in Girassol's /admin, Arco-Íris's families are not there.
+
+**Known limits of step 1**
+- A magic-link sign-in opens a new tab, which is Arco-Íris's. To test another company, sign in with Google.
+- Emails written to another company's outbox still say Arco-Íris in their text (they aren't sent).
+- The landing page's description, photos and logo fallback, the party and camp wording, and `impersonateUser` are still
+  Arco-Íris's. `studyroom_documents/` in Storage is not per company.
+- FinHub reads `_apps/arcoiris/billing` as before; it knows nothing of other companies.
+- Terms and privacy: three sentences were reworded so a company's name fits ("pela equipa de …"); section 8 still says
+  the platform's content belongs to Noisy Phocus, Lda. Decide what it should say now that Noisy Source owns the platform.
+
+**A page that says "Página não encontrada" right after a deploy** (2026-11-29, `/plataforma`): the browser was still
+running the previous build. The page (`index.html`) was cached for an hour; a hard refresh fixes it. Since this branch,
+`firebase.json` serves KidClub's page and its routes with `Cache-Control: no-cache` (the files under `/assets/` have a
+hash in their name and stay cached), which is the fix the 2026-11-18 note below asked for. Not yet confirmed in a browser.
+
+**Keeping this branch alive.** Dev is a patchwork: when another KidClub PR deploys or merges, dev shows that one and
+`/plataforma` answers "page not found" (first seen 2026-11-29, after #175 merged). Put this branch back with: merge
+`origin/staging` in, push. New KidClub functions arriving from `staging` are written for one company; the test
+"no KidClub function assumes one company" (`functions/src/kidclub/tenant.test.ts`) fails until they use the `onTenant*`
+wrappers and `isStaff` (done for `setClubClosures`, #175).
+
+**Next steps (as of 2026-11-30):** steps 2 and 4 are built (section above). Left: 3. Vendus, EasyPay and email per
+company (needs a company's real accounts; design first: where each company's credentials live); real people trying
+test companies; what a company pays the platform (the plans are only shortcuts for ticking features today).
+
+**Risky / needs a decision**
+- **The users rule hole is fixed in prod** by hotfix #215 (merged 2026-11-29 23:13; this branch has the same rule plus "no
+  self-given company"). Still to do: look in prod `users` for anyone with a role who shouldn't have one.
+- Triggers changed path (`_apps/arcoiris/x/{id}` → `_apps/{tenantId}/x/{id}`). Watch the first prod deploy of this: every
+  KidClub trigger is updated in place.
+- The dev deploy of the NoisySource functions fails on this PR for a reason that isn't this PR's: the deployer can't
+  read `TESLA_CLIENT_SECRET` in `noisysource-dev`.
+
 ## 🔒 2026-11-29: hotfix `hotfix/users-self-role` — a person's own user record can't carry a role
 
 `users/{userId}` `allow create` only checked that the id was the caller's own, so a brand-new account could create its

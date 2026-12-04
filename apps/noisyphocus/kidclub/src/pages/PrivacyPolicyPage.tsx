@@ -1,4 +1,7 @@
+import { useBrand } from '../contexts/TenantContext';
+
 export default function PrivacyPolicyPage() {
+  const brand = useBrand();
   return (
     <div className="font-fredoka bg-white min-h-screen">
       <div className="max-w-3xl mx-auto px-6 py-12">
@@ -12,11 +15,11 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-semibold text-gray-800 mb-2">1. Responsável pelo tratamento</h2>
             <p>
-              A entidade responsável pelo tratamento dos seus dados pessoais é a <strong>Noisy Phocus, Lda.</strong>,
-              que opera sob a marca <strong>Arco-Íris da Pequenada</strong>, com sede na Avenida da Guarda Inglesa,
-              Lote E, Coimbra, NIF 518942120, contacto:{' '}
-              <a href="mailto:geral.arcoirisdapequenada@gmail.com" className="text-blue-600 underline">
-                geral.arcoirisdapequenada@gmail.com
+              A entidade responsável pelo tratamento dos seus dados pessoais é a <strong>{brand.legalName}</strong>,
+              que opera sob a marca <strong>{brand.name}</strong>, com sede em {[brand.address, brand.city].filter(Boolean).join(', ')},
+              NIF {brand.nif}, contacto:{' '}
+              <a href={`mailto:${brand.email}`} className="text-blue-600 underline">
+                {brand.email}
               </a>.
             </p>
           </section>
@@ -96,8 +99,8 @@ export default function PrivacyPolicyPage() {
             </ul>
             <p className="mt-2">
               Para exercer os seus direitos, contacte-nos em{' '}
-              <a href="mailto:geral.arcoirisdapequenada@gmail.com" className="text-blue-600 underline">
-                geral.arcoirisdapequenada@gmail.com
+              <a href={`mailto:${brand.email}`} className="text-blue-600 underline">
+                {brand.email}
               </a>.
               Respondemos no prazo de 30 dias.
             </p>

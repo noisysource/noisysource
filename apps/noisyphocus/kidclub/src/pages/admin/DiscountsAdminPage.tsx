@@ -130,7 +130,7 @@ function RuleForm({ initial, onSave, onCancel }: {
       <div className="flex gap-2">
         <button onClick={() => isValid && onSave({ id: initial.id ?? uid(), ...form })}
           disabled={!isValid}
-          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium">
+          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-full hover:bg-blue-700 disabled:opacity-50 font-bold">
           Guardar
         </button>
         <button onClick={onCancel} className="text-sm px-4 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-600">
@@ -370,7 +370,7 @@ export default function DiscountsAdminPage() {
           <p className="text-sm text-gray-500 mt-0.5">{activeRules.length} ativo{activeRules.length !== 1 ? 's' : ''} · {rules.length} total</p>
         </div>
         <button onClick={() => { setShowNew(true); setEditId(null); }}
-          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 font-medium">
+          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-full hover:bg-blue-700 font-bold">
           + Novo desconto
         </button>
       </div>
@@ -382,7 +382,7 @@ export default function DiscountsAdminPage() {
 
       {/* Rules list */}
       {rules.length === 0 && !showNew ? (
-        <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center text-gray-400">
+        <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center text-gray-400">
           Nenhum desconto definido ainda. Crie o primeiro acima.
         </div>
       ) : (
@@ -391,7 +391,7 @@ export default function DiscountsAdminPage() {
             editId === rule.id ? (
               <RuleForm key={rule.id} initial={rule} onSave={upsert} onCancel={() => setEditId(null)} />
             ) : (
-              <div key={rule.id} className={`bg-white rounded-xl border p-4 flex items-start gap-4 ${rule.active ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}>
+              <div key={rule.id} className={`bg-white rounded-2xl border p-4 flex items-start gap-4 ${rule.active ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}>
                 <span className="text-2xl mt-0.5">{TRIGGER_ICONS[rule.trigger]}</span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -496,7 +496,7 @@ export default function DiscountsAdminPage() {
             <p className="text-sm text-gray-500 mt-0.5">Aplica os descontos ativos a todas as inscrições ativas e pendentes.</p>
           </div>
           <button onClick={recalculate} disabled={recalcLoading || activeRules.length === 0}
-            className="bg-gray-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-gray-900 disabled:opacity-50 font-medium">
+            className="bg-blue-800 text-white text-sm px-4 py-2 rounded-full hover:bg-blue-800 disabled:opacity-50 font-medium">
             {recalcLoading ? 'A calcular…' : '🔄 Pré-visualizar'}
           </button>
         </div>
@@ -513,7 +513,7 @@ export default function DiscountsAdminPage() {
                 );
                 return (
                   <div key={`${row.type}-${row.id}`}
-                    className={`rounded-lg border px-4 py-3 ${changed ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'}`}>
+                    className={`rounded-2xl border px-4 py-3 ${changed ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'}`}>
                     <div className="flex items-start gap-3">
                       <span className="text-lg mt-0.5 shrink-0">{row.type === 'transport' ? '🚌' : '📚'}</span>
                       <div className="flex-1 min-w-0">
@@ -573,7 +573,7 @@ export default function DiscountsAdminPage() {
                   Cancelar
                 </button>
                 <button onClick={applyAll} disabled={applying}
-                  className="bg-green-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium">
+                  className="bg-green-600 text-white text-sm px-4 py-2 rounded-full hover:bg-green-700 disabled:opacity-50 font-bold">
                   {applying ? 'A aplicar…' : '✓ Aplicar a todos'}
                 </button>
               </div>

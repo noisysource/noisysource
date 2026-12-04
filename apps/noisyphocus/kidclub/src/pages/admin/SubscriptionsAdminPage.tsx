@@ -160,7 +160,7 @@ export default function SubscriptionsAdminPage() {
         </div>
         <div className="flex gap-2 items-center shrink-0">
           <button onClick={() => setShowManualForm(v => !v)}
-            className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 font-medium">
+            className="bg-blue-600 text-white text-sm px-4 py-2 rounded-full hover:bg-blue-700 font-bold">
             {showManualForm ? '✕ Cancelar' : '+ Inscrever'}
           </button>
           <button onClick={data.reload} disabled={data.refreshing} className="text-sm text-blue-600 hover:underline disabled:opacity-50"
@@ -244,13 +244,13 @@ export default function SubscriptionsAdminPage() {
 
       {/* List */}
       {groups.length === 0 ? (
-        <div className="bg-white rounded-lg border border-gray-200 p-12 text-center text-gray-400">
+        <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-gray-400">
           Nada corresponde a estes filtros.
         </div>
       ) : (
         <div className="space-y-4">
           {groups.map(g => (
-            <div key={g.key} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+            <div key={g.key} className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
               {groupBy !== 'none' && (g.fam ? (
                 <button onClick={() => openFamily(g.fam!.key)}
                   className={`w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left border-b border-gray-100 hover:bg-gray-50 ${openKey === g.fam.key ? 'bg-blue-50' : 'bg-gray-50/60'}`}>

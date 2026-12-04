@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onTenantSchedule } from "./tenant";
+
 import { appCol } from "./db";
 import { ADMIN_EMAIL } from "./notifications";
 import {
@@ -99,7 +100,7 @@ async function subscriptionsOf(familyIds: string[]): Promise<SubscriptionRow[]> 
 // when every number is 0: for 7 weeks in 2026 no parent could enroll and nothing
 // said so, because a disabled button throws no error and clientErrorsDigest stays
 // silent on a quiet day. Logic and email text: enrollFunnelWeeklyLogic.ts.
-export const enrollFunnelWeekly = onSchedule(
+export const enrollFunnelWeekly = onTenantSchedule(
   { schedule: "0 8 * * 1", timeZone: "Europe/Lisbon", region: "europe-west3" },
   async () => {
     const now = new Date();

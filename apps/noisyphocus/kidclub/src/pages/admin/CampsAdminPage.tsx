@@ -394,7 +394,7 @@ export default function CampsAdminPage() {
           <h2 className="font-semibold text-gray-800">Campos</h2>
           <button
             onClick={() => { setSelectedCamp(null); setCampForm(emptyCampForm()); setShowNewCamp(true); setShowDayForm(false); }}
-            className="text-sm bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700"
+            className="text-sm bg-indigo-600 text-white px-3 py-1 rounded-full hover:bg-indigo-700 font-bold"
           >
             + Novo
           </button>
@@ -468,7 +468,7 @@ export default function CampsAdminPage() {
             </div>
 
             {/* Camp form */}
-            <div className="bg-white border border-gray-200 rounded-lg p-5">
+            <div className="bg-white border border-gray-200 rounded-2xl p-5">
               <h3 className="font-semibold text-gray-700 mb-4">Detalhes do campo</h3>
               <CampFormPanel
                 form={campForm}
@@ -500,14 +500,14 @@ export default function CampsAdminPage() {
                   <h3 className="font-semibold text-gray-700">Dias do campo</h3>
                   <button
                     onClick={() => { setDayForm(emptyDayForm()); setEditingDayId(null); setShowDayForm(true); }}
-                    className="text-sm bg-indigo-600 text-white px-3 py-1.5 rounded hover:bg-indigo-700"
+                    className="text-sm bg-indigo-600 text-white px-3 py-1.5 rounded-full hover:bg-indigo-700 font-bold"
                   >
                     + Adicionar dia
                   </button>
                 </div>
 
                 {showDayForm && (
-                  <div className="bg-white border border-gray-200 rounded-lg p-5">
+                  <div className="bg-white border border-gray-200 rounded-2xl p-5">
                     <h4 className="font-medium text-gray-700 mb-4">{editingDayId ? 'Editar dia' : 'Novo dia'}</h4>
                     <form onSubmit={handleSaveDay} className="space-y-4">
                       <div className="grid grid-cols-2 gap-4">
@@ -562,7 +562,7 @@ export default function CampsAdminPage() {
                       </div>
                       <div className="flex gap-2">
                         <button type="submit" disabled={savingDay}
-                          className="bg-indigo-600 text-white px-4 py-2 rounded text-sm hover:bg-indigo-700 disabled:opacity-50">
+                          className="bg-indigo-600 text-white px-4 py-2 rounded-full text-sm hover:bg-indigo-700 disabled:opacity-50 font-bold">
                           {savingDay ? 'A guardar...' : 'Guardar'}
                         </button>
                         <button type="button" onClick={() => { setShowDayForm(false); setEditingDayId(null); }}
@@ -579,7 +579,7 @@ export default function CampsAdminPage() {
                 ) : campDays.length === 0 ? (
                   <p className="text-sm text-gray-400">Nenhum dia configurado.</p>
                 ) : (
-                  <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                  <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
@@ -632,7 +632,7 @@ export default function CampsAdminPage() {
                 ) : subscriptions.length === 0 ? (
                   <p className="text-sm text-gray-400">Nenhuma inscrição.</p>
                 ) : (
-                  <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                  <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
@@ -691,7 +691,7 @@ export default function CampsAdminPage() {
                                       title="Confirmar à mão (pagamento feito fora da aplicação). Com o sinal pago na aplicação, a inscrição confirma-se sozinha."
                                       onClick={() => handleConfirmSub(sub.id)}
                                       disabled={actionId === sub.id}
-                                      className="text-xs bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700 disabled:opacity-50"
+                                      className="text-xs bg-green-600 text-white px-2 py-1 rounded-full hover:bg-green-700 disabled:opacity-50 font-bold"
                                     >
                                       {actionId === sub.id ? '...' : 'Confirmar'}
                                     </button>
@@ -822,7 +822,7 @@ function CampFormPanel({
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={saving}
-          className="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+          className="bg-indigo-600 text-white px-4 py-2 rounded-full text-sm font-bold hover:bg-indigo-700 disabled:opacity-50">
           {saving ? 'A guardar...' : 'Guardar'}
         </button>
         {onCancel && (

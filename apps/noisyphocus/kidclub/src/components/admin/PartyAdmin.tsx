@@ -214,7 +214,7 @@ export default function PartyAdminPanel() {
   );
 
   return (
-    <div className="p-6 max-w-6xl mx-auto font-[Fredoka] bg-gray-50 min-h-screen">
+    <div className="max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-8 gap-4">
         <h1 className="text-3xl font-bold text-gray-900">🎈 Gestão de Festas</h1>
         <div className="flex items-center">
@@ -232,19 +232,19 @@ export default function PartyAdminPanel() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Próximas festas</p>
           <p className="text-2xl font-semibold text-gray-900">{summary.totalUpcoming}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Pendentes (próximas)</p>
           <p className="text-2xl font-semibold text-amber-600">{summary.pendingUpcoming}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Confirmadas (próximas)</p>
           <p className="text-2xl font-semibold text-emerald-600">{summary.confirmedUpcoming}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Receita estimada</p>
           <p className="text-2xl font-semibold text-indigo-600">{currencyFormatter.format(summary.upcomingRevenue)}</p>
           <p className="text-xs text-gray-400 mt-1">Confirmadas e futuras, sem IVA</p>

@@ -2,8 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import SocialShare from '../components/SocialShare';
 import UpcomingEventsBanner from './events/UpcomingEventsBanner';
+import { useBrand, useFeatures } from '../contexts/TenantContext';
+import { hasFeature } from '@shared/lib/features';
 
 export default function LandingPage() {
+  const brand = useBrand();
+  // Only the services this company has on (packages/shared/lib/features.ts).
+  const features = useFeatures().state;
   const [lang, setLang] = useState<'pt' | 'en'>('pt');
 
   const pt = lang === 'pt';
@@ -11,6 +16,7 @@ export default function LandingPage() {
   const services = [
     {
       emoji: '🎈',
+      feature: 'parties' as const,
       title: pt ? 'Festas' : 'Parties',
       desc: pt
         ? 'Festas de aniversário únicas com muita animação, jogos e diversão para todas as idades.'
@@ -22,6 +28,7 @@ export default function LandingPage() {
     },
     {
       emoji: '🎄',
+      feature: 'camps' as const,
       title: pt ? 'Campos de Férias' : 'Holiday Camps',
       desc: pt
         ? 'Campos de férias de Natal e Verão com atividades criativas, desporto e muita magia.'
@@ -31,6 +38,7 @@ export default function LandingPage() {
     },
     {
       emoji: '📚',
+      feature: 'study_room' as const,
       title: pt ? 'Sala de Estudo' : 'Study Room',
       desc: pt
         ? 'Apoio escolar personalizado com método, carinho e acompanhamento próximo de cada criança.'
@@ -40,6 +48,7 @@ export default function LandingPage() {
     },
     {
       emoji: '🚌',
+      feature: 'transport' as const,
       title: pt ? 'Transporte Escolar' : 'School Transport',
       desc: pt
         ? 'Serviço de transporte seguro e pontual de e para a escola, com rotas flexíveis.'
@@ -69,16 +78,16 @@ export default function LandingPage() {
 
       {/* Hero */}
       <section className="text-center py-12 px-4 bg-gradient-to-r from-pink-100 to-blue-100">
-        <img src="/logo.png" alt="Logo" className="h-20 mx-auto mb-4 object-contain" />
-        <h1 className="text-4xl font-bold mb-3 text-pink-600">Arco-Íris da Pequenada</h1>
+        {brand.logoUrl && <img src={brand.logoUrl} alt="Logo" className="h-20 mx-auto mb-4 object-contain" />}
+        <h1 className="text-4xl font-bold mb-3 text-pink-600">{brand.name}</h1>
         <p className="text-lg text-gray-700 mb-8 max-w-xl mx-auto">
           {pt
-            ? 'Educação, diversão e momentos felizes para crianças em Coimbra.'
-            : 'Education, fun and happy moments for children in Coimbra.'}
+            ? `Educação, diversão e momentos felizes para crianças${brand.city ? ` em ${brand.city}` : ''}.`
+            : `Education, fun and happy moments for children${brand.city ? ` in ${brand.city}` : ''}.`}
         </p>
         <Link
           to="/login"
-          className="inline-block bg-blue-600 text-white font-semibold px-8 py-3 rounded-xl hover:bg-blue-700 transition shadow-sm text-lg"
+          className="inline-block bg-blue-600 text-white font-bold px-8 py-3 rounded-full hover:bg-blue-700 transition shadow-sm text-lg"
         >
           {pt ? '👤 Entrar / Criar conta' : '👤 Sign in / Register'}
         </Link>
@@ -93,7 +102,7 @@ export default function LandingPage() {
             {pt ? 'Os nossos serviços' : 'Our services'}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {services.map((s) => {
+            {services.filter((s) => hasFeature(features, s.feature)).map((s) => {
               const card = (
                 <>
                   <p className="text-3xl mb-3">{s.emoji}</p>
@@ -128,7 +137,7 @@ export default function LandingPage() {
         </p>
         <Link
           to="/login"
-          className="inline-block bg-indigo-600 text-white font-semibold px-7 py-3 rounded-xl hover:bg-indigo-700 transition shadow-sm"
+          className="inline-block bg-indigo-600 text-white font-bold px-7 py-3 rounded-full hover:bg-indigo-700 transition shadow-sm"
         >
           {pt ? 'Criar conta grátis' : 'Create free account'}
         </Link>
@@ -153,11 +162,11 @@ export default function LandingPage() {
         </h2>
         <p className="mb-1">
           Email:{' '}
-          <a href="mailto:geral.arcoirisdapequenada@gmail.com" className="text-pink-600 underline hover:text-pink-800">
-            geral.arcoirisdapequenada@gmail.com
+          <a href={`mailto:${brand.email}`} className="text-pink-600 underline hover:text-pink-800">
+            {brand.email}
           </a>
         </p>
-        <p className="text-gray-700">Coimbra – Avenida da Guarda Inglesa, Lote E</p>
+        <p className="text-gray-700">{[brand.city, brand.address].filter(Boolean).join(' – ')}</p>
       </section>
 
       {/* Legal */}
@@ -199,7 +208,7 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="text-center text-xs text-gray-500 py-6 bg-gray-100">
         <div className="flex flex-col items-center space-y-3">
-          <SocialShare url="https://your-website-url.com" title="Arco-Íris da Pequenada" />
+          <SocialShare url="https://your-website-url.com" title={brand.name} />
           <div className="flex gap-4">
             <Link to="/privacy" className="underline hover:text-gray-700">
               {pt ? 'Política de Privacidade' : 'Privacy Policy'}
@@ -208,7 +217,7 @@ export default function LandingPage() {
               {pt ? 'Termos e Condições' : 'Terms & Conditions'}
             </Link>
           </div>
-          <p>© {new Date().getFullYear()} Arco-Íris da Pequenada · NIF 518942120</p>
+          <p>© {new Date().getFullYear()} {brand.name}{brand.nif && ` · NIF ${brand.nif}`}</p>
         </div>
       </footer>
     </div>

@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
+import { currentTenant, isStaff, onTenantCall } from "./tenant";
 import { Timestamp, FieldValue } from "firebase-admin/firestore";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
 import { appCol } from "./db";
 import { createVendusInvoiceForBilling } from "./billing";
 import { ADMIN_EMAIL } from "./notifications";
@@ -25,14 +26,14 @@ const OPEN_STATUSES = new Set(["pending", "processing", "failed"]);
 
 // Proofs: Storage path, size and types. storage.rules enforces the same on
 // upload; checked again here because the callable is what makes a file count.
-export const PROOF_PATH_PREFIX = (billingId: string) => `_apps/arcoiris/billing/${billingId}/proofs/`;
+export const PROOF_PATH_PREFIX = (billingId: string) => `_apps/${currentTenant()}/billing/${billingId}/proofs/`;
 const PROOF_MAX_BYTES = 10 * 1024 * 1024;
 const PROOF_CONTENT_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/heic", "image/heif"]);
 const MAX_PROOFS_PER_BILL = 20;
 
 async function isKidclubAdmin(uid: string): Promise<boolean> {
-  const roles = (await db.collection("users").doc(uid).get()).data()?.roles ?? {};
-  return !!(roles.owner || roles.rainbowAdmin);
+  const staffUser = (await db.collection("users").doc(uid).get()).data();
+  return isStaff(staffUser);
 }
 
 function todayInLisbon(): string {
@@ -54,7 +55,7 @@ function escapeHtml(s: string): string {
 
 // ── Admin: mark a bill paid (bank transfer received) ────────────────────────
 
-export const markBillingPaid = onCall(
+export const markBillingPaid = onTenantCall(
   { region: "europe-west3", invoker: "public", secrets: ["VENDUS_API_KEY", "VENDUS_REGISTER_ID"] },
   async (request) => {
     const uid = request.auth?.uid;
@@ -126,7 +127,7 @@ export const markBillingPaid = onCall(
 // really exists. It never changes the bill's status: a parent's proof keeps the
 // bill `pending` (with `proofSubmittedAt`) until an admin marks it paid.
 
-export const attachPaymentProof = onCall(
+export const attachPaymentProof = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;

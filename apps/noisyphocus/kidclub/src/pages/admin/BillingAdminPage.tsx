@@ -393,7 +393,7 @@ function DayEditor({ record, onRefreshNeeded }: {
           </p>
           {changed && (
             <button onClick={onRefreshNeeded}
-              className="px-3 py-1 bg-gray-700 text-white text-xs font-medium rounded hover:bg-gray-800 shrink-0">
+              className="px-3 py-1 bg-gray-700 text-white text-xs font-medium rounded-full hover:bg-blue-800 shrink-0">
               Atualizar valores
             </button>
           )}
@@ -420,7 +420,7 @@ function MonthSection({ monthKey, records, expanded, onToggle, expandedId, onExp
   const label = records[0]?.periodLabel ?? monthKey;
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
       <button onClick={onToggle} className="w-full flex items-center justify-between gap-4 px-4 py-3 bg-gray-50 hover:bg-gray-100 text-left">
         <div className="flex items-center gap-3">
           <span className={`transition-transform text-gray-400 text-xs ${expanded ? 'rotate-90' : ''}`}>▶</span>
@@ -494,7 +494,7 @@ function MonthSection({ monthKey, records, expanded, onToggle, expandedId, onExp
                       {OPEN_STATUSES.includes(r.status) && (
                         <button
                           onClick={() => onMarkPaid(r)}
-                          className="px-3 py-1 bg-green-600 text-white text-xs font-medium rounded hover:bg-green-700 whitespace-nowrap">
+                          className="px-3 py-1 bg-green-600 text-white text-xs font-bold rounded-full hover:bg-green-700 whitespace-nowrap">
                           Marcar como pago
                         </button>
                       )}
@@ -502,7 +502,7 @@ function MonthSection({ monthKey, records, expanded, onToggle, expandedId, onExp
                         <button
                           onClick={() => onSendNotice(r)}
                           disabled={sendingId === r.id}
-                          className="px-3 py-1 bg-indigo-600 text-white text-xs font-medium rounded hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap">
+                          className="px-3 py-1 bg-indigo-600 text-white text-xs font-bold rounded-full hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap">
                           {sendingId === r.id ? 'A enviar...' : 'Enviar aviso'}
                         </button>
                       )}
@@ -651,7 +651,7 @@ export default function BillingAdminPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       <div className="flex items-baseline justify-between gap-4 flex-wrap">
         <h1 className="text-2xl font-bold text-gray-800">Cobranças</h1>
         <Link to="/admin/data-management" className="text-xs text-gray-400 hover:text-gray-600 hover:underline">
@@ -674,7 +674,7 @@ export default function BillingAdminPage() {
       )}
 
       {/* Summary — grand total across the whole generated schedule */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
           <p className="text-sm font-medium text-yellow-700">Por pagar (até final do ano letivo)</p>
           <p className="text-2xl font-bold text-yellow-800">{fmtEur(totals.pending)}</p>

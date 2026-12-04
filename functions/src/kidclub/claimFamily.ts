@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onTenantCall } from "./tenant";
+import { HttpsError } from "firebase-functions/v2/https";
 import { appCol } from "./db";
 
 // ── Claim an owner-less family by verified email ─────────────────────────────
@@ -31,7 +32,7 @@ const LINKED_COLLECTIONS = ["children", "studyroom", "transportationSubscription
 // Firestore batches cap at 500 writes; stay well under.
 const BATCH_SIZE = 400;
 
-export const claimFamilyByEmail = onCall(
+export const claimFamilyByEmail = onTenantCall(
   { region: "europe-west3", invoker: "public" },
   async (request) => {
     const uid = request.auth?.uid;

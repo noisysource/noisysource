@@ -137,12 +137,12 @@ export default function PartyDetailPage() {
 
   if (loading) return <div className="p-6 text-gray-400 text-sm">A carregar...</div>;
   if (loadError) return (
-    <div className="p-6 max-w-xl mx-auto">
+    <div className="max-w-xl mx-auto">
       <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{loadError}</p>
     </div>
   );
   if (notFound || !booking) return (
-    <div className="p-6 text-center text-gray-500">
+    <div className="text-center text-gray-500">
       <p>Reserva não encontrada.</p>
       <button onClick={() => navigate('/client/parties')} className="mt-3 text-pink-600 underline text-sm">Voltar</button>
     </div>
@@ -164,7 +164,7 @@ export default function PartyDetailPage() {
   );
 
   return (
-    <div className="p-6 max-w-xl mx-auto space-y-5">
+    <div className="max-w-xl mx-auto space-y-5">
       <div className="flex items-center gap-3">
         <button onClick={() => navigate('/client/parties')} className="text-gray-400 hover:text-gray-600">←</button>
         <h1 className="text-2xl font-bold text-gray-800">🎈 Detalhes da festa</h1>
@@ -176,7 +176,7 @@ export default function PartyDetailPage() {
       </div>
 
       {/* Booking info */}
-      <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3 text-sm">
+      <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 text-sm">
         <div className="flex justify-between">
           <span className="text-gray-500">Tipo de festa</span>
           <span className="font-medium text-gray-800">{booking.partyType || '—'}</span>
@@ -245,7 +245,7 @@ export default function PartyDetailPage() {
 
       {/* Deposit — only when confirmed */}
       {isConfirmed && (
-        <div className="bg-white border border-green-200 rounded-xl p-5 space-y-4">
+        <div className="bg-white border border-green-200 rounded-2xl p-5 space-y-4">
           <p className="font-semibold text-gray-800">Pagamento do sinal</p>
 
           {depositError ? (
@@ -290,7 +290,7 @@ export default function PartyDetailPage() {
                 onChange={e => setMbwayPhone(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:outline-none" />
               <button onClick={handlePayMbway} disabled={paying}
-                className="w-full bg-green-600 text-white font-semibold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-50">
+                className="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700 transition disabled:opacity-50">
                 {paying ? 'A processar...' : `Pagar ${fmtEur(depositAmount)} com MB WAY`}
               </button>
               {payMessage}
@@ -318,7 +318,7 @@ export default function PartyDetailPage() {
               <button
                 onClick={handleCreateDeposit}
                 disabled={creatingDeposit}
-                className="w-full bg-green-600 text-white font-semibold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-50"
+                className="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700 transition disabled:opacity-50"
               >
                 {creatingDeposit ? 'A preparar pagamento...' : `Pagar sinal — ${fmtEur(depositAmount)}`}
               </button>

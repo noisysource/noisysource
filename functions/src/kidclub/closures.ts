@@ -11,7 +11,8 @@
 // days from the generators (reservationEvents.ts), which read the same list.
 
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { isStaff, onTenantCall } from "./tenant";
 import { appCol } from "./db";
 import { autoCreateBillingSchedule } from "./billing";
 import { REASON_AFTER_END, REASON_BEFORE_START, coerceEndDate, coerceStartDate } from "./reservationEvents";
@@ -168,14 +169,14 @@ export async function syncClubClosures(closures: Closure[], previous: Closure[] 
  * that was cut short is finished; it recomputes only families whose events
  * still needed changing.
  */
-export const setClubClosures = onCall(
+export const setClubClosures = onTenantCall(
   { region: REGION, invoker: "public", timeoutSeconds: 540, memory: "512MiB" },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Unauthenticated");
     const userDoc = await db.collection("users").doc(uid).get();
-    const roles = userDoc.data()?.roles ?? {};
-    if (!roles.owner && !roles.rainbowAdmin) throw new HttpsError("permission-denied", "Unauthorized");
+    const staffUser = userDoc.data();
+    if (!isStaff(staffUser)) throw new HttpsError("permission-denied", "Unauthorized");
 
     const checked = validateClosures(request.data?.closures);
     if ("error" in checked) throw new HttpsError("invalid-argument", checked.error);
